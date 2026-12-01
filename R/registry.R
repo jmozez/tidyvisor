@@ -90,7 +90,8 @@ tv_registry <- function() {
 # Built-in advisors: regression with lm() and glm(), lme4, glmmTMB, mgcv,
 # aods3, vegan and brms, and the companion packages through the functions
 # they already export (tidydiversity and tidymapr 0.3.0 and later,
-# tidyepidemio after 1.2.0).
+# tidyepidemio after 1.2.0, and tidymetr, tidyinvasion, tidybiotek and
+# tidysoilr after 0.1.0).
 tv_register_builtin <- function() {
   register_advisor(
     package = "stats",
@@ -161,6 +162,42 @@ tv_register_builtin <- function() {
     claims = function(x, args) any(c("abundance", "formula", "treatment") %in% args)
   )
   register_advisor(
+    package = "tidymetr",
+    title = "Meta-analysis: pooled effects, moderators, small-study effects, networks",
+    questions = c("pool", "moderators", "bias", "network"),
+    classes = c("meta_fit", "meta_nma"),
+    advise = "met_advise",
+    interpret = "met_interpret",
+    claims = function(x, args) all(c(".yi", ".vi") %in% names(x))
+  )
+  register_advisor(
+    package = "tidyinvasion",
+    title = "Invasion biology: lag phases, establishment, dispersal, detection, impact",
+    # "spread" stays with tidymapr, which registered it first
+    questions = c("lag", "establishment", "dispersal", "detection", "impact"),
+    classes = c("inv_spread", "inv_lag", "inv_establishment", "inv_kernel"),
+    advise = "inv_advise",
+    interpret = "inv_interpret",
+    claims = function(x, args) inherits(x, "inv_occurrence")
+  )
+  register_advisor(
+    package = "tidybiotek",
+    title = "Biotechnology: dose-response, qPCR, ELISA, kinetics, growth, expression",
+    questions = c("dose_response", "qpcr", "elisa", "kinetics", "growth", "expression"),
+    classes = c("bio_assay", "bio_omics"),
+    advise = "bio_advise",
+    interpret = "bio_interpret"
+  )
+  register_advisor(
+    package = "tidysoilr",
+    title = "Soil analysis: profiles, texture, carbon stocks, water retention, spectra",
+    questions = c("profile", "texture", "carbon", "retention", "spectra", "quality"),
+    classes = c("soil_profile", "soil_retention"),
+    advise = "soil_advise",
+    interpret = "soil_interpret",
+    claims = function(x, args) inherits(x, c("soil_profile", "soil_spectra"))
+  )
+  register_advisor(
     package = "tidymapr",
     title = "Spatial ecology: distributions, spread, epidemics, range shifts",
     questions = c("distribution", "spread", "epidemic", "range_shift", "autocorrelation"),
@@ -171,8 +208,10 @@ tv_register_builtin <- function() {
     advise = "tmr_advise",
     interpret = "tmr_interpret",
     claims = function(x, args) {
-      # community data (often with coordinates too) belong to tidydiversity
-      if (any(c("abundance", "formula", "treatment") %in% args)) {
+      # community data (often with coordinates too) belong to tidydiversity;
+      # invasion records and soil profiles to tidyinvasion and tidysoilr
+      if (any(c("abundance", "formula", "treatment") %in% args) ||
+            inherits(x, c("inv_occurrence", "soil_profile", "soil_spectra"))) {
         return(FALSE)
       }
       # case counts without locations belong to tidyepidemio

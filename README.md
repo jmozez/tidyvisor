@@ -42,6 +42,10 @@ an *advisor* with tidyvisor, and one `tidyvisor()` serves them all:
 | [tidydiversity](https://tidydiversity.in4metrix.dev/) | Community ecology | Which ordination: unconstrained or constrained, linear or unimodal; which test; ordinations, principal response curves and variation partitioning; canonical variate analysis, trait-environment analyses (dc-CA, RLQ) and co-correspondence analysis |
 | [tidymapr](https://tidymapr.in4metrix.dev/) | Spatial ecology | Species distribution models, the spread of invasions, the spread of epidemics across a landscape, range shifts, spatial autocorrelation, variation partitioning between environment and space |
 | [tidyepidemio](https://tidyepidemio.in4metrix.dev/) | Epidemiology | Outbreaks (incidence, growth, Rt, nowcasting), associations (risk, odds and rate ratios, Mantel-Haenszel), survival, diagnostic tests, surveillance, causal effects (g-computation, weighting) |
+| [tidymetr](https://tidymetr.in4metrix.dev/) | Meta-analysis | Pooled effects with prediction intervals, heterogeneity, moderators (meta-regression, subgroups, three-level models), small-study effects, network meta-analysis and the ranking of treatments |
+| [tidyinvasion](https://tidyinvasion.in4metrix.dev/) | Invasion biology | Lag phases, establishment and propagule pressure, dispersal kernels, imperfect detection, impact (EICAT) |
+| [tidybiotek](https://tidybiotek.in4metrix.dev/) | Biotechnology | Dose-response potency (IC50, EC50), qPCR fold changes, ELISA standard curves, enzyme kinetics, bioreactor growth, differential expression and enrichment |
+| [tidysoilr](https://tidysoilr.in4metrix.dev/) | Soil science | Profiles and their depths, texture as log-ratios, carbon stocks to a fixed depth, water retention, spectroscopy calibration, soil quality indices |
 
 Other packages can join with `register_advisor()`.
 
@@ -68,6 +72,13 @@ remotes::install_github("jmozez/tidymapr")
 # 4. tidyepidemio: epidemiology (outbreaks, Rt, associations, survival,
 #    diagnostic tests, surveillance and causal effects)
 remotes::install_github("jmozez/tidyepidemio")
+
+# 5. More companions, by field: meta-analysis, invasion biology,
+#    biotechnology and soil science
+remotes::install_github("jmozez/tidymetr")
+remotes::install_github("jmozez/tidyinvasion")
+remotes::install_github("jmozez/tidybiotek")
+remotes::install_github("jmozez/tidysoilr")
 ```
 
 tidyvisor works on its own; the companion packages add their advisors

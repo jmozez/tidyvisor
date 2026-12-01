@@ -1,5 +1,13 @@
 # tidyvisor (development version)
 
+* Four more companions: tidymetr (meta-analysis), tidyinvasion (invasion
+  biology), tidybiotek (biotechnology) and tidysoilr (soil science).
+  `tidyvisor()` hands them their data and results (pooled and network
+  meta-analyses, lag phases, establishment and dispersal fits, dose-response,
+  qPCR, kinetics and expression results, soil profiles and water retention
+  fits), and `advise()` routes their questions to them. tidymapr leaves
+  invasion records and soil profiles to tidyinvasion and tidysoilr.
+
 * Three new tools from current statistical practice, each returning advice
   with its reasons and a sentence for the paper:
   - `tv_check_model()` checks a fitted model with scaled residuals from
