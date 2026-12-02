@@ -53,6 +53,7 @@ The knowledge lives in the packages that do the analyses. Each registers an
 | [tidyinvasion](https://tidyinvasion.in4metrix.dev/) | Invasion biology | Lag phases, establishment and propagule pressure, dispersal kernels, imperfect detection, impact (EICAT) |
 | [tidybiotek](https://tidybiotek.in4metrix.dev/) | Biotechnology | Dose-response potency (IC50, EC50), qPCR fold changes, ELISA standard curves, enzyme kinetics, bioreactor growth, differential expression and enrichment |
 | [tidysoilr](https://tidysoilr.in4metrix.dev/) | Soil science | Profiles and their depths, texture as log-ratios, carbon stocks to a fixed depth, water retention, spectroscopy calibration, soil quality indices |
+| [tidypopr](https://tidypopr.in4metrix.dev/) | Population ecology and genetics | Growth curves, matrix models (growth rate, elasticities), viability and the risk of decline, mark-recapture abundance and survival, Hardy-Weinberg tests and F-statistics |
 
 Other packages can join with `register_advisor()`.
 
@@ -81,11 +82,12 @@ remotes::install_github("jmozez/tidymapr")
 remotes::install_github("jmozez/tidyepidemio")
 
 # 5. More companions, by field: meta-analysis, invasion biology,
-#    biotechnology and soil science
+#    biotechnology, soil science and population ecology
 remotes::install_github("jmozez/tidymetr")
 remotes::install_github("jmozez/tidyinvasion")
 remotes::install_github("jmozez/tidybiotek")
 remotes::install_github("jmozez/tidysoilr")
+remotes::install_github("jmozez/tidypopr")
 ```
 
 tidyvisor works on its own; the companion packages add their advisors when
