@@ -90,8 +90,8 @@ tv_registry <- function() {
 # Built-in advisors: regression with lm() and glm(), lme4, glmmTMB, mgcv,
 # aods3, vegan and brms, and the companion packages through the functions
 # they already export (tidydiversity and tidymapr 0.3.0 and later,
-# tidyepidemio after 1.2.0, and tidymetr, tidyinvasion, tidybiotek and
-# tidysoilr after 0.1.0).
+# tidyepidemio after 1.2.0, and tidymetr, tidyinvasion, tidybiotek,
+# tidysoilr and tidypopr after 0.1.0).
 tv_register_builtin <- function() {
   register_advisor(
     package = "stats",
@@ -187,6 +187,20 @@ tv_register_builtin <- function() {
     classes = c("bio_assay", "bio_omics"),
     advise = "bio_advise",
     interpret = "bio_interpret"
+  )
+  register_advisor(
+    package = "tidypopr",
+    title = paste(
+      "Population ecology and genetics: growth, matrix models, viability,",
+      "mark-recapture, F-statistics"
+    ),
+    questions = c(
+      "population_growth", "matrix_model", "viability", "abundance", "mark_recapture",
+      "population_genetics"
+    ),
+    classes = c("pop_growth", "pop_matrix_fit", "pop_pva", "pop_cjs", "pop_hwe", "pop_fst"),
+    advise = "pop_advise",
+    interpret = "pop_interpret"
   )
   register_advisor(
     package = "tidysoilr",

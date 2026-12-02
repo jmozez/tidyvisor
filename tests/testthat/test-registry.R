@@ -47,3 +47,12 @@ test_that("tidyvisor() routes meta-analyses to tidymetr", {
   expect_s3_class(advise(bcg), "met_advice")
   expect_s3_class(tidyvisor(tidymetr::meta_pool(bcg)), "met_interpretation")
 })
+
+test_that("tidypopr is registered and routes its results", {
+  skip_if_not_installed("tidypopr")
+  expect_true("tidypopr" %in% advisors()$package)
+  a <- tidyvisor(tidypopr::grizzly, question = "viability")
+  expect_s3_class(a, "pop_advice")
+  i <- tidyvisor(tidypopr::pop_cjs(tidypopr::dipper, history = ch))
+  expect_s3_class(i, "pop_interpretation")
+})
