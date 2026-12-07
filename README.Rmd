@@ -86,6 +86,8 @@ install.packages(
 )
 ```
 
+Run `tv_check_install()` to see what is installed and what to fix.
+
 **For developers only:** installing from GitHub with
 `pak::pak("jmozez/tidyvisor")` or `remotes::install_github("jmozez/tidyvisor")`
 builds from source. On Windows that needs
