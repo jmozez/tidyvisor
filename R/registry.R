@@ -90,7 +90,7 @@ tv_registry <- function() {
 # Built-in advisors: regression with lm() and glm(), lme4, glmmTMB, mgcv,
 # aods3, vegan and brms, and the companion packages through the functions
 # they already export (tidydiversity and tidymapr 0.3.0 and later,
-# tidyepidemio after 1.2.0, and tidymetr, tidyinvasion, tidybiotek,
+# tidyepidemio after 1.2.0, and tidymetr, tidyinvadr, tidybiotek,
 # tidysoilr and tidypopr after 0.1.0).
 tv_register_builtin <- function() {
   register_advisor(
@@ -171,7 +171,7 @@ tv_register_builtin <- function() {
     claims = function(x, args) all(c(".yi", ".vi") %in% names(x))
   )
   register_advisor(
-    package = "tidyinvasion",
+    package = "tidyinvadr",
     title = "Invasion biology: lag phases, establishment, dispersal, detection, impact",
     # "spread" stays with tidymapr, which registered it first
     questions = c("lag", "establishment", "dispersal", "detection", "impact"),
@@ -223,7 +223,7 @@ tv_register_builtin <- function() {
     interpret = "tmr_interpret",
     claims = function(x, args) {
       # community data (often with coordinates too) belong to tidydiversity;
-      # invasion records and soil profiles to tidyinvasion and tidysoilr
+      # invasion records and soil profiles to tidyinvadr and tidysoilr
       if (any(c("abundance", "formula", "treatment") %in% args) ||
             inherits(x, c("inv_occurrence", "soil_profile", "soil_spectra"))) {
         return(FALSE)

@@ -50,7 +50,7 @@ The knowledge lives in the packages that do the analyses. Each registers an
 | [tidymapr](https://tidymapr.in4metrix.dev/) | Spatial ecology | Species distribution models, the spread of invasions, the spread of epidemics across a landscape, range shifts, spatial autocorrelation, variation partitioning between environment and space |
 | [tidyepidemio](https://tidyepidemio.in4metrix.dev/) | Epidemiology | Outbreaks (incidence, growth, Rt, nowcasting), associations (risk, odds and rate ratios, Mantel-Haenszel), survival, diagnostic tests, surveillance, causal effects (g-computation, weighting) |
 | [tidymetr](https://tidymetr.in4metrix.dev/) | Meta-analysis | Pooled effects with prediction intervals, heterogeneity, moderators (meta-regression, subgroups, three-level models), small-study effects, network meta-analysis and the ranking of treatments |
-| [tidyinvasion](https://tidyinvasion.in4metrix.dev/) | Invasion biology | Lag phases, establishment and propagule pressure, dispersal kernels, imperfect detection, impact (EICAT) |
+| [tidyinvadr](https://tidyinvadr.in4metrix.dev/) | Invasion biology | Lag phases, establishment and propagule pressure, dispersal kernels, imperfect detection, impact (EICAT) |
 | [tidybiotek](https://tidybiotek.in4metrix.dev/) | Biotechnology | Dose-response potency (IC50, EC50), qPCR fold changes, ELISA standard curves, enzyme kinetics, bioreactor growth, differential expression and enrichment |
 | [tidysoilr](https://tidysoilr.in4metrix.dev/) | Soil science | Profiles and their depths, texture as log-ratios, carbon stocks to a fixed depth, water retention, spectroscopy calibration, soil quality indices |
 | [tidypopr](https://tidypopr.in4metrix.dev/) | Population ecology and genetics | Growth curves, matrix models (growth rate, elasticities), viability and the risk of decline, mark-recapture abundance and survival, Hardy-Weinberg tests and F-statistics |
@@ -84,7 +84,7 @@ remotes::install_github("jmozez/tidyepidemio")
 # 5. More companions, by field: meta-analysis, invasion biology,
 #    biotechnology, soil science and population ecology
 remotes::install_github("jmozez/tidymetr")
-remotes::install_github("jmozez/tidyinvasion")
+remotes::install_github("jmozez/tidyinvadr")
 remotes::install_github("jmozez/tidybiotek")
 remotes::install_github("jmozez/tidysoilr")
 remotes::install_github("jmozez/tidypopr")
