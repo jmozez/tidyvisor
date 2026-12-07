@@ -1,5 +1,9 @@
 # tidyvisor (development version)
 
+* New `tv_check_install()` helper checks the R version, platform, library
+  permissions, ecosystem packages, key dependencies and optional spatial
+  packages, and prints the exact `install.packages()` command for anything
+  missing or outdated.
 * Installation instructions now recommend r-universe binaries (no Rtools or Xcode
   needed on Windows or macOS), and there is a new Installation and
   troubleshooting article.
