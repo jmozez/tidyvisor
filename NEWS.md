@@ -1,5 +1,8 @@
 # tidyvisor (development version)
 
+* Installation instructions now recommend r-universe binaries (no Rtools or Xcode
+  needed on Windows or macOS), and there is a new Installation and
+  troubleshooting article.
 * Four more companions: tidymetr (meta-analysis), tidyinvasion (invasion
   biology), tidybiotek (biotechnology) and tidysoilr (soil science).
   `tidyvisor()` hands them their data and results (pooled and network

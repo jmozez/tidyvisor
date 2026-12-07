@@ -32,6 +32,7 @@ Feinstein
 Fligner
 Gabry
 Gelman
+gfortran
 Haenszel
 Harrell
 Hartig
@@ -61,6 +62,7 @@ RDA
 RLQ
 RStudio
 Roxygen
+Rtools
 S3
 SDs
 SIMR
@@ -78,6 +80,7 @@ VignetteBuilder
 Wasserstein
 Weisberg
 Wilk
+Xcode
 Yuen
 Zuur
 ac

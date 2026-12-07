@@ -267,7 +267,7 @@ tv_advise_stats <- function(x, question = "auto", ...) {
   if (identical(question, "power")) {
     return(tv_advise_power(x, question = "power", ...))
   }
-  by_group <- !identical(question, "regression") && "group" %in% ...names()
+  by_group <- !identical(question, "regression") && "group" %in% dot_names(...)
   if (identical(question, "compare") || by_group) {
     tv_advise_compare(x, question = "compare", ...)
   } else {
