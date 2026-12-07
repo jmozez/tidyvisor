@@ -91,7 +91,7 @@ advise <- function(x, question = "auto", ...) {
     if (!length(hit)) tv_abort_question(question, regs)
     return(tv_call(hit[[1]], "advise", x, question = question, ...))
   }
-  dots <- ...names()
+  dots <- dot_names(...)
   hit <- Filter(function(r) isTRUE(r$claims(x, dots)), regs)
   if (length(hit) == 1) {
     return(tv_call(hit[[1]], "advise", x, ...))
@@ -170,4 +170,10 @@ tv_call <- function(reg, what, x, ...) {
   fun <- reg[[what]]
   if (is.character(fun)) fun <- getExportedValue(reg$package, fun)
   fun(x, ...)
+}
+
+# Names of the arguments passed in `...`, without evaluating them.
+# (`...names()` needs R 4.1.3 or newer; the minimum here is R 4.1.0.)
+dot_names <- function(...) {
+  names(substitute(list(...)))[-1]
 }
