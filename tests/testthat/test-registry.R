@@ -27,3 +27,32 @@ test_that("the built-in advisors are listed", {
   expect_true("explain" %in% a$questions[[which(a$package == "tidydiversity")]])
   expect_true("epidemic" %in% a$questions[[which(a$package == "tidymapr")]])
 })
+
+test_that("the newer companions are registered with distinct questions", {
+  regs <- tidyvisor:::tv_env$advisors
+  for (p in c("tidymetr", "tidyinvasion", "tidybiotek", "tidysoilr")) {
+    expect_true(p %in% names(regs))
+  }
+  q <- unlist(lapply(regs, `[[`, "questions"))
+  expect_false(anyDuplicated(q) > 0)
+})
+
+test_that("tidyvisor() routes meta-analyses to tidymetr", {
+  skip_if_not_installed("tidymetr")
+  skip_if_not("met_interpret" %in% getNamespaceExports("tidymetr"))
+  bcg <- tidymetr::meta_effect_size(tidymetr::bcg_trials, "RR",
+    event1 = tpos, n1 = tpos + tneg, event2 = cpos, n2 = cpos + cneg,
+    study = author
+  )
+  expect_s3_class(advise(bcg), "met_advice")
+  expect_s3_class(tidyvisor(tidymetr::meta_pool(bcg)), "met_interpretation")
+})
+
+test_that("tidypopr is registered and routes its results", {
+  skip_if_not_installed("tidypopr")
+  expect_true("tidypopr" %in% advisors()$package)
+  a <- tidyvisor(tidypopr::grizzly, question = "viability")
+  expect_s3_class(a, "pop_advice")
+  i <- tidyvisor(tidypopr::pop_cjs(tidypopr::dipper, history = ch))
+  expect_s3_class(i, "pop_interpretation")
+})
