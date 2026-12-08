@@ -52,39 +52,41 @@ Other packages can join with `register_advisor()`.
 
 ## Installation
 
-Install tidyvisor first, then the companion packages whose advisors
-it uses:
+The quickest and most reliable way to install `tidyvisor` is from r-universe,
+which serves ready-made binaries for Windows and macOS. You do not need
+Rtools, Xcode or a compiler:
 
 ``` r
-# install.packages("remotes")
-
-# 1. tidyvisor: the statistical advisor (study design, power, assumptions,
-#    which analysis, and plain-language interpretation of results)
-remotes::install_github("jmozez/tidyvisor")
-
-# 2. tidydiversity: community ecology (taxonomic, phylogenetic and
-#    functional diversity, beta diversity, ordination and multivariate tests)
-remotes::install_github("jmozez/tidydiversity")
-
-# 3. tidymapr: spatial ecology (maps, species distributions, the spread of
-#    invasions and epidemics, range shifts, spatial autocorrelation)
-remotes::install_github("jmozez/tidymapr")
-
-# 4. tidyepidemio: epidemiology (outbreaks, Rt, associations, survival,
-#    diagnostic tests, surveillance and causal effects)
-remotes::install_github("jmozez/tidyepidemio")
-
-# 5. More companions, by field: meta-analysis, invasion biology,
-#    biotechnology, soil science and population ecology
-remotes::install_github("jmozez/tidymetr")
-remotes::install_github("jmozez/tidyinvadr")
-remotes::install_github("jmozez/tidybiotek")
-remotes::install_github("jmozez/tidysoilr")
-remotes::install_github("jmozez/tidypopr")
+install.packages(
+  "tidyvisor",
+  repos = c("https://jmozez.r-universe.dev", "https://cloud.r-project.org")
+)
 ```
 
-tidyvisor works on its own; the companion packages add their advisors
-when installed.
+Listing both repositories means every dependency also arrives as a binary.
+Binaries are built for the current R release and the one before it, so
+update R first if you are more than a release behind (the minimum is R 4.1.0).
+`tidyvisor` is pure R, so even a source install needs no compiler. If anything
+goes wrong, see [Installation and
+troubleshooting](https://tidyvisor.in4metrix.dev/articles/installation.html).
+
+To add the companion packages, use the same repositories:
+
+``` r
+install.packages(
+  c("tidydiversity", "tidymapr", "tidyepidemio", "tidymetr", "tidyinvadr", "tidybiotek", "tidysoilr", "tidypopr"),
+  repos = c("https://jmozez.r-universe.dev", "https://cloud.r-project.org")
+)
+```
+
+Run `tv_check_install()` to see what is installed and what to fix.
+
+**For developers only:** installing from GitHub with
+`pak::pak("jmozez/tidyvisor")` or `remotes::install_github("jmozez/tidyvisor")`
+builds from source. On Windows that needs
+[Rtools](https://cran.r-project.org/bin/windows/Rtools/), and on macOS it
+needs the Xcode command-line tools (and gfortran for some packages). Most
+users should use the r-universe line above instead.
 
 ## Plan the study and audit the data
 

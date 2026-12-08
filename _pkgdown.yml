@@ -45,9 +45,14 @@ repo:
 navbar:
   bg: dark
   structure:
-    left: [intro, userguide, tutorials, reference, news, ecosystem, search, github]
+    left: [intro, install, userguide, tutorials, reference, news, ecosystem, search, github]
     right: []
   components:
+    install:
+      text: Install
+      icon: fa-download
+      aria-label: Installation and troubleshooting
+      href: articles/installation.html
     ecosystem:
       text: Ecosystem
       icon: fa-cubes
@@ -141,6 +146,7 @@ reference:
       - advise
       - interpret
       - tv_save
+      - tv_check_install
   - title: Research practice, design and power
     contents:
       - practice-advisor
@@ -169,6 +175,7 @@ articles:
     navbar: ~
     contents:
       - tidyvisor
+      - articles/installation
   - title: User guide
     contents:
       - articles/user-guide
