@@ -345,6 +345,11 @@ tv_print_install_report <- function(tbl, env_info, repos) {
     cli::cli_alert_success("All checked packages and environment checks look good.")
   }
 
+  cli::cli_alert_info(paste(
+    "Keep packages up to date automatically with {.code tv_update(auto = TRUE)},",
+    "or update now with {.code tv_update()}."
+  ))
+
   invisible(tbl)
 }
 

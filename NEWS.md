@@ -1,5 +1,13 @@
 # tidyvisor (development version)
 
+* New `tv_update()` keeps installed packages up to date. `tv_update()`
+  updates them now and reports which packages changed; on Windows it
+  explains what to do when a loaded package cannot be replaced.
+  `tv_update(auto = TRUE)` adds a clearly marked block to your `.Rprofile`
+  that checks for updates once a week, and `tv_update(auto = FALSE)` or
+  `tv_update_off()` removes it again. It always asks before changing your
+  `.Rprofile`, and never changes it outside an interactive session.
+  `tv_check_install()` now points to it.
 * New `tv_check_install()` helper checks the R version, platform, library
   permissions, ecosystem packages, key dependencies and optional spatial
   packages, and prints the exact `install.packages()` command for anything
