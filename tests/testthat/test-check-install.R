@@ -14,7 +14,7 @@ test_that("tv_check_install_table() checks ecosystem, dependency and optional ro
     res$package[res$role == "ecosystem"],
     c(
       "tidyvisor", "tidydiversity", "tidymapr", "tidyepidemio",
-      "tidymetr", "tidybiotek", "tidysoilr", "tidyinvasion", "tidypopr"
+      "tidymetr", "tidybiotek", "tidysoilr", "tidyinvadr", "tidypopr"
     )
   )
   expect_identical(

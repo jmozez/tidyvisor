@@ -15,7 +15,7 @@ tv_check_install(
 \item{packages}{Character vector of ecosystem packages to check, or \code{NULL}
 (the default) to check all nine packages in the ecosystem: \code{tidyvisor},
 \code{tidydiversity}, \code{tidymapr}, \code{tidyepidemio}, \code{tidymetr}, \code{tidybiotek},
-\code{tidysoilr}, \code{tidyinvasion} and \code{tidypopr}.}
+\code{tidysoilr}, \code{tidyinvadr} and \code{tidypopr}.}
 
 \item{online}{Logical; if \code{TRUE}, query \code{repos} for the latest available
 versions so outdated packages are flagged. If the repositories cannot be

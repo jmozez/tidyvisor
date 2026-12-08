@@ -13,7 +13,7 @@
 #' @param packages Character vector of ecosystem packages to check, or `NULL`
 #'   (the default) to check all nine packages in the ecosystem: `tidyvisor`,
 #'   `tidydiversity`, `tidymapr`, `tidyepidemio`, `tidymetr`, `tidybiotek`,
-#'   `tidysoilr`, `tidyinvasion` and `tidypopr`.
+#'   `tidysoilr`, `tidyinvadr` and `tidypopr`.
 #' @param online Logical; if `TRUE`, query `repos` for the latest available
 #'   versions so outdated packages are flagged. If the repositories cannot be
 #'   reached, a warning is issued and the check continues offline.
@@ -78,7 +78,7 @@ tv_check_install <- function(
 tv_ecosystem_packages <- function() {
   c(
     "tidyvisor", "tidydiversity", "tidymapr", "tidyepidemio",
-    "tidymetr", "tidybiotek", "tidysoilr", "tidyinvasion", "tidypopr"
+    "tidymetr", "tidybiotek", "tidysoilr", "tidyinvadr", "tidypopr"
   )
 }
 
