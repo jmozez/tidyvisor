@@ -30,7 +30,7 @@ test_that("the built-in advisors are listed", {
 
 test_that("the newer companions are registered with distinct questions", {
   regs <- tidyvisor:::tv_env$advisors
-  for (p in c("tidymetr", "tidyinvasion", "tidybiotek", "tidysoilr")) {
+  for (p in c("tidymetr", "tidyinvadr", "tidybiotek", "tidysoilr")) {
     expect_true(p %in% names(regs))
   }
   q <- unlist(lapply(regs, `[[`, "questions"))

@@ -7,13 +7,13 @@
 * Installation instructions now recommend r-universe binaries (no Rtools or Xcode
   needed on Windows or macOS), and there is a new Installation and
   troubleshooting article.
-* Four more companions: tidymetr (meta-analysis), tidyinvasion (invasion
+* Four more companions: tidymetr (meta-analysis), tidyinvadr (invasion
   biology), tidybiotek (biotechnology) and tidysoilr (soil science).
   `tidyvisor()` hands them their data and results (pooled and network
   meta-analyses, lag phases, establishment and dispersal fits, dose-response,
   qPCR, kinetics and expression results, soil profiles and water retention
   fits), and `advise()` routes their questions to them. tidymapr leaves
-  invasion records and soil profiles to tidyinvasion and tidysoilr.
+  invasion records and soil profiles to tidyinvadr and tidysoilr.
 
 * Three new tools from current statistical practice, each returning advice
   with its reasons and a sentence for the paper:
