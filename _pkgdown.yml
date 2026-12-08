@@ -147,6 +147,8 @@ reference:
       - interpret
       - tv_save
       - tv_check_install
+      - tv_update
+      - tv_update_off
   - title: Research practice, design and power
     contents:
       - practice-advisor
