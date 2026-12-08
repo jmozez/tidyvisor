@@ -141,9 +141,46 @@ tv_ask_yes_no <- function(question) {
   isTRUE(utils::askYesNo(question, default = FALSE))
 }
 
+# Normalise a path for comparison, also when it (or its directory) does not
+# exist. normalizePath() returns a path that does not exist unchanged (on
+# Windows with backslashes, and in short 8.3 or long form), so normalise the
+# deepest existing ancestor and add the remaining components back, resolving
+# "." and ".." in them by hand. Separators are always "/".
+tv_normalize_path <- function(path) {
+  path <- gsub("\\\\", "/", path.expand(path))
+  rest <- character()
+  cur <- path
+  while (!file.exists(cur)) {
+    parent <- dirname(cur)
+    if (identical(parent, cur)) {
+      break
+    }
+    rest <- c(basename(cur), rest)
+    cur <- parent
+  }
+  base <- gsub("\\\\", "/", normalizePath(cur, winslash = "/", mustWork = FALSE))
+  for (part in rest) {
+    if (part == "" || part == ".") {
+      next
+    }
+    if (part == "..") {
+      base <- dirname(base)
+    } else {
+      base <- paste0(sub("/+$", "", base), "/", part)
+    }
+  }
+  base <- gsub("\\\\", "/", base)
+  stripped <- sub("/+$", "", base)
+  if (nzchar(stripped) && !grepl("^[A-Za-z]:$", stripped)) stripped else base
+}
+
 tv_path_in_tempdir <- function(path) {
-  tmp <- normalizePath(tempdir(), winslash = "/", mustWork = FALSE)
-  dir <- normalizePath(dirname(path), winslash = "/", mustWork = FALSE)
+  tmp <- tv_normalize_path(tempdir())
+  dir <- tv_normalize_path(dirname(path))
+  if (.Platform$OS.type == "windows") {
+    tmp <- tolower(tmp)
+    dir <- tolower(dir)
+  }
   identical(dir, tmp) || startsWith(dir, paste0(sub("/+$", "", tmp), "/"))
 }
 

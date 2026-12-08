@@ -9,17 +9,23 @@ quietly <- function(expr) {
   res
 }
 
+# Compare paths with "/" separators on every platform (Windows can return
+# either "\\" or "/").
+norm_sep <- function(path) {
+  gsub("\\\\", "/", path)
+}
+
 block_text <- function() {
   paste(tidyvisor:::tv_update_block(), collapse = "\n")
 }
 
 test_that("tv_rprofile_path() follows R_PROFILE_USER, then ~/.Rprofile", {
   withr::local_envvar(R_PROFILE_USER = "/some/where/.Rprofile")
-  expect_identical(tidyvisor:::tv_rprofile_path(), "/some/where/.Rprofile")
+  expect_identical(norm_sep(tidyvisor:::tv_rprofile_path()), "/some/where/.Rprofile")
   withr::local_envvar(R_PROFILE_USER = "")
   expect_identical(
-    tidyvisor:::tv_rprofile_path(),
-    path.expand(file.path("~", ".Rprofile"))
+    norm_sep(tidyvisor:::tv_rprofile_path()),
+    norm_sep(path.expand(file.path("~", ".Rprofile")))
   )
 })
 
@@ -35,6 +41,44 @@ test_that("tv_path_in_tempdir() accepts tempdir paths only", {
   expect_true(tidyvisor:::tv_path_in_tempdir(file.path(tempdir(), ".Rprofile")))
   expect_false(tidyvisor:::tv_path_in_tempdir(file.path(dirname(tempdir()), ".Rprofile")))
   expect_false(tidyvisor:::tv_path_in_tempdir(paste0(tempdir(), "x/.Rprofile")))
+  expect_false(tidyvisor:::tv_path_in_tempdir(file.path(dirname(tempdir()), "a", ".Rprofile")))
+})
+
+test_that("tv_path_in_tempdir() works when the directory does not exist", {
+  missing <- file.path(tempdir(), "tv-no-such-dir", "deeper")
+  expect_false(dir.exists(missing))
+  expect_true(tidyvisor:::tv_path_in_tempdir(file.path(missing, ".Rprofile")))
+  # Mixed separators, as Windows users may type them.
+  mixed <- paste0(tempdir(), "\\tv-no-such-dir/.Rprofile")
+  if (.Platform$OS.type == "windows") {
+    expect_true(tidyvisor:::tv_path_in_tempdir(mixed))
+  }
+  # ".." must not escape tempdir(), even through a missing directory.
+  expect_false(tidyvisor:::tv_path_in_tempdir(
+    file.path(tempdir(), "tv-no-such-dir", "..", "..", ".Rprofile")
+  ))
+  expect_true(tidyvisor:::tv_path_in_tempdir(
+    file.path(tempdir(), "tv-no-such-dir", "..", "b", ".Rprofile")
+  ))
+  expect_false(tidyvisor:::tv_path_in_tempdir(
+    paste0(tempdir(), "x", "/tv-no-such-dir/.Rprofile")
+  ))
+})
+
+test_that("tv_normalize_path() uses / and matches normalizePath() for existing paths", {
+  tmp <- tidyvisor:::tv_normalize_path(tempdir())
+  expect_false(grepl("\\\\", tmp))
+  expect_identical(tmp, norm_sep(normalizePath(tempdir(), winslash = "/")))
+  expect_identical(
+    tidyvisor:::tv_normalize_path(file.path(tempdir(), "tv-no-such-dir", "x")),
+    paste0(tmp, "/tv-no-such-dir/x")
+  )
+})
+
+test_that("tv_path_in_tempdir() ignores letter case on Windows", {
+  skip_on_os(c("mac", "linux", "solaris"))
+  expect_true(tidyvisor:::tv_path_in_tempdir(file.path(toupper(tempdir()), "a", ".Rprofile")))
+  expect_true(tidyvisor:::tv_path_in_tempdir(file.path(tolower(tempdir()), "a", ".Rprofile")))
 })
 
 test_that("auto = TRUE adds the block to a new profile", {
