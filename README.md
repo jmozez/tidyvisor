@@ -551,4 +551,4 @@ advisors()
 ## Citation
 
 Please cite tidyvisor as described in `citation("tidyvisor")` and
-[`CITATION.cff`](CITATION.cff).
+[`CITATION.cff`](https://github.com/jmozez/tidyvisor/blob/main/CITATION.cff).
