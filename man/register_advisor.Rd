@@ -56,3 +56,17 @@ its results registers an \emph{advisor}, usually from its \code{.onLoad()}:
 Registering again under the same \code{package} replaces the earlier advisor,
 so a package's own registration takes precedence over the built-in one.
 }
+\examples{
+# A package registers its advisor, usually from .onLoad(); "utils"
+# stands in for that package here (registering a package replaces its
+# existing entry, so a real package uses its own name)
+register_advisor(
+  package = "utils",
+  questions = "toy",
+  classes = "toy_fit",
+  advise = function(x, ...) paste("The data have", nrow(x), "rows."),
+  interpret = function(x, ...) "A toy result.",
+  title = "A toy advisor"
+)
+advisors()
+}
