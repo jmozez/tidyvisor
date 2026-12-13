@@ -62,3 +62,14 @@ test_that("the default data folder is tidyvisor-data in the home folder", {
   expect_output(cfg <- tv_mcp_config("grok_build", rscript = rs, os = "windows"))
   expect_match(cfg$text, "dir = 'C:/Users/someone/tidyvisor-data'", fixed = TRUE)
 })
+
+test_that("a Windows data folder is written with forward slashes", {
+  expect_output(cfg <- tv_mcp_config(
+    "claude_desktop", dir = "C:\\Users\\you\\data", rscript = rs, os = "windows"
+  ))
+  if (tv_os() != "windows") {
+    expect_match(cfg$text, "dir = 'C:/Users/you/data'", fixed = TRUE)
+  } else {
+    expect_match(tolower(cfg$text), "c:/users/you/data", fixed = TRUE)
+  }
+})

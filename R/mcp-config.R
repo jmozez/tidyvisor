@@ -51,8 +51,13 @@ tv_mcp_config <- function(client = tv_mcp_clients, dir = NULL, rscript = NULL, o
     home <- Sys.getenv(if (os == "windows") "USERPROFILE" else "HOME", path.expand("~"))
     dir <- file.path(home, "tidyvisor-data")
   }
-  # forward slashes work in R on every system and need no escaping
-  dir <- normalizePath(path.expand(dir), winslash = "/", mustWork = FALSE)
+  # forward slashes work in R on every system and need no escaping; a path
+  # for another system is left as given, since this one cannot resolve it
+  dir <- if (os == tv_os()) {
+    normalizePath(path.expand(dir), winslash = "/", mustWork = FALSE)
+  } else {
+    gsub("\\\\", "/", dir)
+  }
   expr <- sprintf("tidyvisor::tv_mcp_server(dir = '%s')", dir)
 
   entry <- switch(client,
