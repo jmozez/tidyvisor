@@ -42,12 +42,22 @@ Suggests:
     tidydiversity (>= 0.3.0),
     tidymapr (>= 0.3.0),
     tidyepidemio,
+    tidymetr,
+    tidyinvadr,
+    tidybiotek,
+    tidysoilr,
+    tidypopr,
     vegan,
     withr
 Remotes: 
     jmozez/tidydiversity,
     jmozez/tidymapr,
-    jmozez/tidyepidemio
+    jmozez/tidyepidemio,
+    jmozez/tidymetr,
+    jmozez/tidyinvadr,
+    jmozez/tidybiotek,
+    jmozez/tidysoilr,
+    jmozez/tidypopr
 Additional_repositories: https://jmozez.r-universe.dev
 VignetteBuilder: knitr
 Config/testthat/edition: 3
