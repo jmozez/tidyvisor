@@ -1,4 +1,4 @@
-# tidyvisor (development version)
+# tidyvisor 0.3.0
 
 * New, experimental `tv_mcp_server()` runs tidyvisor as a local MCP server,
   so that Claude Desktop, Claude Code and other AI assistants can list the
