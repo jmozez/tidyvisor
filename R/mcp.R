@@ -17,8 +17,9 @@
 #' claude mcp add -s user tidyvisor -- Rscript -e "tidyvisor::tv_mcp_server(dir = '~/tidyvisor-data')"
 #' ```
 #'
-#' In Claude Desktop, add the same command to `claude_desktop_config.json`
-#' (the README shows the exact text).
+#' In Claude Desktop, VS Code, Grok Build (formerly Cursor), Gemini CLI or
+#' Posit Assistant, [tv_mcp_config()] prints the setting to add for this
+#' computer and says where it goes.
 #'
 #' @section Packages the tools need:
 #' The server itself needs mcptools and ellmer. The analysis tools need the

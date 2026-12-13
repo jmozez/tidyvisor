@@ -29,8 +29,9 @@ console. In Claude Code:
 \if{html}{\out{<div class="sourceCode sh">}}\preformatted{claude mcp add -s user tidyvisor -- Rscript -e "tidyvisor::tv_mcp_server(dir = '~/tidyvisor-data')"
 }\if{html}{\out{</div>}}
 
-In Claude Desktop, add the same command to \code{claude_desktop_config.json}
-(the README shows the exact text).
+In Claude Desktop, VS Code, Grok Build (formerly Cursor), Gemini CLI or
+Posit Assistant, \code{\link[=tv_mcp_config]{tv_mcp_config()}} prints the setting to add for this
+computer and says where it goes.
 }
 \section{Packages the tools need}{
 

@@ -531,7 +531,7 @@ tv_save(tidyvisor(InsectSprays, response = "count", group = "spray"),
         file = "advice.md", append = TRUE)
 ```
 
-## Using tidyvisor from Claude (experimental)
+## Using tidyvisor from Claude and other AI assistants (experimental)
 
 `tv_mcp_server()` lets Claude Desktop or Claude Code use tidyvisor on your
 own computer: it lists the advisors, loads a CSV or Excel file from one
@@ -555,10 +555,12 @@ Then add the server to Claude. In Claude Code:
 claude mcp add -s user tidyvisor -- Rscript -e "tidyvisor::tv_mcp_server(dir = '~/tidyvisor-data')"
 ```
 
-In Claude Desktop, open Settings, then Developer, then Edit Config, and add
-this to `claude_desktop_config.json`, with the full path to `Rscript` on
-your computer (in R, `file.path(R.home("bin"), "Rscript")`) and your data
-folder, then quit and reopen Claude Desktop:
+For Claude Desktop, VS Code, Grok Build (formerly Cursor), Gemini CLI or
+Posit Assistant, `tv_mcp_config()` prints the setting for your computer
+and says where it goes, for example `tv_mcp_config("claude_desktop")`. In
+Claude Desktop the setting goes in `claude_desktop_config.json`, with the
+full path to `Rscript` on your computer and your data folder; then quit
+and reopen Claude Desktop:
 
 ```json
 {
@@ -574,6 +576,10 @@ folder, then quit and reopen Claude Desktop:
 If a tool needs a package that is missing, it names the package and gives
 the `install.packages()` line; install it and ask again, without restarting
 Claude.
+
+The [article on using tidyvisor from AI
+assistants](https://tidyvisor.in4metrix.dev/articles/claude.html) covers
+each assistant on Windows, macOS and Linux.
 
 ## Which advisors are there?
 

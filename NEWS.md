@@ -24,10 +24,14 @@
   `autoplot()`. Labels are kept apart when ggrepel is installed, and the
   tools pass warnings from R, such as an NMDS stress near zero, back
   with their results.
-* New article, "Using tidyvisor from Claude (experimental)", in the website
-  menu: what the tools do, what stays on your computer, the packages to
-  install, the Claude Desktop setup on Windows and macOS, and a worked
-  example with the PNG frogs.
+* New `tv_mcp_config()` prints the setting that starts the server in Claude
+  Desktop, Claude Code, VS Code, Grok Build (formerly Cursor), Gemini CLI
+  or Posit Assistant, for this computer, and says where it goes on
+  Windows, macOS or Linux.
+* New article, "Using tidyvisor from Claude and other AI assistants
+  (experimental)", in the website menu: what the tools do, what stays on
+  your computer, the packages to install, the setup for each assistant on
+  Windows, macOS and Linux, and a worked example with the PNG frogs.
 
 # tidyvisor 0.2.0
 

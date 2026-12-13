@@ -136,6 +136,7 @@ rlang
 rmarkdown
 roxygen
 roxygen2
+stdio
 studentised
 ter
 testthat

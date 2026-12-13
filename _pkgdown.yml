@@ -126,9 +126,9 @@ navbar:
         - text: Comparing treatments with counts
           href: articles/tutorial-counts.html
     claude:
-      text: Use with Claude
+      text: Use with AI
       icon: fa-robot
-      aria-label: Using tidyvisor from Claude Desktop and Claude Code (experimental)
+      aria-label: Using tidyvisor from Claude and other AI assistants (experimental)
       href: articles/claude.html
     news:
       text: News
@@ -179,6 +179,7 @@ reference:
   - title: AI assistants (experimental)
     contents:
       - tv_mcp_server
+      - tv_mcp_config
 
 articles:
   - title: Get started

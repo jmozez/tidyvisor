@@ -1,5 +1,5 @@
 ---
-title: "Using tidyvisor from Claude (experimental)"
+title: "Using tidyvisor from Claude and other AI assistants (experimental)"
 ---
 
 ```{r, include = FALSE}
@@ -10,8 +10,9 @@ has_ord <- rlang::is_installed(c("tidydiversity", "vegan", "ggplot2"))
 **Experimental.** `tv_mcp_server()` and its tools may change before they
 are part of a release.
 
-`tv_mcp_server()` lets an AI assistant such as Claude Desktop or Claude
-Code use tidyvisor on your own computer. It runs a local
+`tv_mcp_server()` lets an AI assistant such as Claude Desktop, Claude
+Code, VS Code, Grok Build, Gemini CLI or Posit Assistant use tidyvisor on
+your own computer, on Windows, macOS or Linux. It runs a local
 [Model Context Protocol](https://modelcontextprotocol.io) (MCP) server:
 the assistant starts it, calls its tools, and reads what they return. R
 does all the statistics, with the same functions you call yourself; the
@@ -68,9 +69,9 @@ not need to restart.
 
 ## 2. Make a data folder
 
-Claude can read files from this folder only. This makes one in your home
-folder and puts two example files in it, the PNG frog counts and a short
-series of weekly cases:
+The assistant can read files from this folder only. This makes one called
+`tidyvisor-data` in your home folder and puts two example files in it, the
+PNG frog counts and a short series of weekly cases:
 
 ```r
 d <- file.path(Sys.getenv(if (.Platform$OS.type == "windows") "USERPROFILE" else "HOME"), "tidyvisor-data")
@@ -82,52 +83,53 @@ write.csv(data.frame(
 ), file.path(d, "cases.csv"), row.names = FALSE)
 ```
 
-## 3. Add tidyvisor to Claude
+## 3. Add tidyvisor to your assistant
+
+Each assistant needs to know how to start the server: the full path to
+`Rscript`, and the R code `tidyvisor::tv_mcp_server(dir = "...")` with
+your data folder. `tv_mcp_config()` writes this for you, for this
+computer, and says where it goes:
+
+```r
+tv_mcp_config("claude_desktop")   # or "claude_code", "vscode", "grok_build",
+                                  # "gemini_cli", "posit_assistant"
+```
+
+Run it in the R you want the assistant to use, then follow what it prints.
+The sections below show the same thing by hand.
+
+### Windows, macOS and Linux
+
+- **Where `Rscript` is.** In R, `file.path(R.home("bin"), "Rscript")` (add
+  `.exe` on Windows). In a terminal on macOS or Linux, `which Rscript`; in
+  a Windows command prompt, `where Rscript` if R is on your path. Typical
+  places are `C:\Program Files\R\R-4.6.2\bin\Rscript.exe` on Windows,
+  `/Library/Frameworks/R.framework/Resources/bin/Rscript` on macOS, and
+  `/usr/bin/Rscript` or `/usr/local/bin/Rscript` on Linux.
+- **Paths in the settings files.** These files are JSON, where a backslash
+  must be doubled: write `C:\\Program Files\\R\\...` on Windows. In the R
+  code that names your data folder, use forward slashes on every system,
+  such as `dir = 'C:/Users/you/tidyvisor-data'`.
+- **Home folder.** `~` means your home folder on macOS and Linux. On
+  Windows, give the full path; in R on Windows `~` is often your Documents
+  folder instead.
+- **Restart.** Most assistants read their settings when they start, so
+  quit and reopen the assistant after a change.
 
 ### Claude Desktop
 
-Still in R, this prints the text to add, with the full path to `Rscript`
-on your computer and your data folder:
-
-```r
-rscript <- file.path(R.home("bin"), if (.Platform$OS.type == "windows") "Rscript.exe" else "Rscript")
-cat(jsonlite::toJSON(list(mcpServers = list(tidyvisor = list(
-  command = normalizePath(rscript),
-  args = c("-e", sprintf("tidyvisor::tv_mcp_server(dir = '%s')", normalizePath(d, "/")))
-))), auto_unbox = TRUE, pretty = TRUE))
-```
-
-On Windows it looks like this:
-
-```json
-{
-  "mcpServers": {
-    "tidyvisor": {
-      "command": "C:\\Program Files\\R\\R-4.6.2\\bin\\Rscript.exe",
-      "args": ["-e", "tidyvisor::tv_mcp_server(dir = 'C:/Users/you/tidyvisor-data')"]
-    }
-  }
-}
-```
-
-Claude Desktop keeps its settings in `claude_desktop_config.json`:
+Claude Desktop keeps its settings in `claude_desktop_config.json`. Settings,
+then Developer, then Edit Config opens it. If your Settings have no
+Developer page, open the file directly:
 
 - **Windows:** `%APPDATA%\Claude\claude_desktop_config.json`. Paste
   `%APPDATA%\Claude` into the address bar of File Explorer, or into the Run
   box (Windows key + R), and open the file in Notepad.
 - **macOS:** `~/Library/Application Support/Claude/claude_desktop_config.json`.
-
-Some versions of Claude Desktop open this file from Settings, then
-Developer, then Edit Config. If your Settings have no Developer page, open
-the file directly as above.
-
-If the file is empty or new, paste the printed text as it is. If it
-already holds other settings, keep them, and add `"mcpServers"` as one
-more key at the top level, after a comma:
+- **Linux:** use Edit Config, which opens the file wherever it is kept.
 
 ```json
 {
-  "the settings already there": "stay as they are",
   "mcpServers": {
     "tidyvisor": {
       "command": "C:\\Program Files\\R\\R-4.6.2\\bin\\Rscript.exe",
@@ -137,27 +139,97 @@ more key at the top level, after a comma:
 }
 ```
 
-If the file already has an `"mcpServers"` section, add only the
-`"tidyvisor": { ... }` part inside it. Save the file, then quit Claude
-Desktop fully (on Windows, right-click its icon by the clock and choose
-Quit) and open it again. tidyvisor appears among the tools of a new chat.
+If the file already holds other settings, keep them, and add
+`"mcpServers"` as one more key at the top level, after a comma. If it
+already has an `"mcpServers"` section, add only the `"tidyvisor": { ... }`
+part inside it. Then quit Claude Desktop fully (on Windows, right-click its
+icon by the clock and choose Quit) and open it again.
 
-If it doesn't start, Claude Desktop's log for it is
-`mcp-server-tidyvisor.log`, in `%APPDATA%\Claude\logs` on Windows or
-`~/Library/Logs/Claude` on macOS. The server writes the packages it is
-missing there when it starts.
+If it doesn't start, the log is `mcp-server-tidyvisor.log`, in
+`%APPDATA%\Claude\logs` on Windows or `~/Library/Logs/Claude` on macOS.
+The server writes the packages it is missing there when it starts.
 
 ### Claude Code
 
-One command adds it for every project:
+One command adds it for all your projects:
 
 ```sh
-claude mcp add -s user tidyvisor -- Rscript -e "tidyvisor::tv_mcp_server(dir = '~/tidyvisor-data')"
+claude mcp add --transport stdio --scope user tidyvisor -- Rscript -e "tidyvisor::tv_mcp_server(dir = '~/tidyvisor-data')"
 ```
+
+On Windows, give the full path to `Rscript.exe` in double quotes, and the
+full path of the data folder. `/mcp` inside Claude Code shows whether it
+connected.
+
+### VS Code with GitHub Copilot
+
+Add a file `.mcp.json` at the top of your workspace. For every workspace,
+run **Chat: Open Customizations**, choose **MCP Servers**, then **Add
+Server**, **Command (stdio)**, and give the same command.
+
+```json
+{
+  "mcpServers": {
+    "tidyvisor": {
+      "type": "stdio",
+      "command": "/usr/bin/Rscript",
+      "args": ["-e", "tidyvisor::tv_mcp_server(dir = '/home/you/tidyvisor-data')"]
+    }
+  }
+}
+```
+
+### Grok Build (formerly Cursor)
+
+Cursor's desktop app is now called Grok Build. It still reads
+`~/.cursor/mcp.json` (all projects) or `.cursor/mcp.json` (one project),
+with the same `"mcpServers"` entry as Claude Desktop:
+
+```json
+{
+  "mcpServers": {
+    "tidyvisor": {
+      "command": "/usr/bin/Rscript",
+      "args": ["-e", "tidyvisor::tv_mcp_server(dir = '/home/you/tidyvisor-data')"]
+    }
+  }
+}
+```
+
+### Gemini CLI
+
+Add the same `"mcpServers"` entry as for Grok Build to
+`~/.gemini/settings.json` (all projects) or `.gemini/settings.json` (one
+project).
+
+### Posit Assistant in Positron
+
+Posit Assistant replaced Positron Assistant in Positron 2026.07. It reads
+`~/.posit/assistant/settings.json` (all projects) or
+`.posit/assistant/settings.json` (one project). A local server has
+`"type": "local"` and the whole command in one list:
+
+```json
+{
+  "mcpServers": {
+    "tidyvisor": {
+      "type": "local",
+      "command": ["/usr/bin/Rscript", "-e", "tidyvisor::tv_mcp_server(dir = '/home/you/tidyvisor-data')"]
+    }
+  }
+}
+```
+
+### ChatGPT and other web assistants
+
+ChatGPT connects only to remote MCP servers, reached through a web address
+(SSE or streaming HTTP). It cannot start tidyvisor on your computer. A
+server hosted online would send your data files to that server, so it is
+planned only for example data, as a later step.
 
 ## A worked example: the PNG frogs
 
-In a new Claude Desktop chat, ask:
+In a new chat, ask:
 
 > Load `frogs.csv` with tidyvisor, ask it how to analyse the frog counts,
 > run the ordination it recommends, interpret it and show me the plot.
