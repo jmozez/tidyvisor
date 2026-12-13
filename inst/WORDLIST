@@ -33,6 +33,8 @@ Fligner
 Gabry
 Gelman
 gfortran
+ggplot
+ggplot2
 Haenszel
 Harrell
 Hartig
@@ -44,6 +46,7 @@ Lakkis
 Leps
 Lesnoff
 Lifecycle
+MCP
 Modeling
 Mächler
 NMDS
@@ -100,13 +103,16 @@ detrending
 df
 e4794
 ed
+ellmer
 github
 glmmTMB
 jimmy
 jmozez
+jsonlite
 knitr
 lme
 lme4
+mcptools
 metrix
 mgcv
 modeling
@@ -120,6 +126,7 @@ pseudoreplicates
 pseudoreplication
 qPCR
 quadrats
+readxl
 reparameterise
 rlang
 rmarkdown
