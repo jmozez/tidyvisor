@@ -22,8 +22,9 @@
 #' | `"sites"` | `delta`, `sd`, `icc`, `per_site` | sites per group, with samples nested in sites |
 #'
 #' Each answer comes with a sensitivity table (the size needed for half and
-#' twice the effect, and for 90% power) because the effect is never known
-#' exactly, and with the code that reproduces the calculation.
+#' twice the effect, and for 90% power, or 80% when 90% is asked for)
+#' because the effect is never known exactly, and with the code that
+#' reproduces the calculation.
 #'
 #' With pilot data, `advise(pilot, question = "power", response = ...,
 #' group = ...)` estimates the standard deviation (and the intra-class
@@ -181,7 +182,7 @@ tv_power <- function(design = c("two_groups", "paired", "groups", "proportions",
     tv_check("Needed", sprintf("%d %s (%d in total)", n, unit, total)),
     tv_check("If the effect is half as large", sens(0.5, power)),
     tv_check("If it is twice as large", sens(2, power)),
-    tv_check("For 90% power", sens(1, 0.9))
+    if (power < 0.9) tv_check("For 90% power", sens(1, 0.9)) else tv_check("For 80% power", sens(1, 0.8))
   )
 
   code <- switch(design,

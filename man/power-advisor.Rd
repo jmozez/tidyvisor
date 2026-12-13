@@ -94,8 +94,9 @@ biology, earlier studies or a pilot:\tabular{lll}{
 
 
 Each answer comes with a sensitivity table (the size needed for half and
-twice the effect, and for 90\% power) because the effect is never known
-exactly, and with the code that reproduces the calculation.
+twice the effect, and for 90\% power, or 80\% when 90\% is asked for)
+because the effect is never known exactly, and with the code that
+reproduces the calculation.
 
 With pilot data, \code{advise(pilot, question = "power", response = ..., group = ...)} estimates the standard deviation (and the intra-class
 correlation when \code{site} is given) from the pilot and asks only for the
