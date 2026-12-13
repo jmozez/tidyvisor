@@ -34,6 +34,10 @@
 * MCP `interpret` repeats the warnings that R gave when the result was
   made, such as an NMDS stress near zero, and sets the code in an
   explanation (for the figure) as blocks of code instead of bullets.
+* The article "Using tidyvisor from Claude and other AI assistants" puts
+  three Papua New Guinea data sets from tidydiversity in the data folder
+  (Mt Wilhelm frogs and ants, Wanang butterflies) and lists questions to
+  try, each with the answer checked against R.
 * In `tv_power()`, the sensitivity check gives the size for 80% power when
   90% was asked for, instead of repeating the answer.
 * New `tv_mcp_config()` prints the setting that starts the server in Claude
