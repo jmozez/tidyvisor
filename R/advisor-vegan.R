@@ -250,7 +250,40 @@ tv_interpret_vegan <- function(x, permutations = 999, ...) {
 # Length of the main gradient as CANOCO reports it: the longest of the four
 # DCA axes (detrending by segments, rescaled to SD units of species
 # turnover), on log(y + 1) abundances or on presence-absence data.
+# tidydiversity measures it the same way, so it does the work when it is
+# installed; otherwise vegan's DCA is called here.
 tv_gradient_length <- function(comm) {
+  len <- tv_gradient_length_td(comm)
+  if (!is.null(len)) {
+    return(len)
+  }
+  tv_gradient_length_vegan(comm)
+}
+
+# Through tidydiversity::ord_advise(), from the community matrix in long
+# form. NULL when tidydiversity is not available or cannot measure it.
+tv_gradient_length_td <- function(comm) {
+  if (!requireNamespace("tidydiversity", quietly = TRUE) ||
+        !"ord_advise" %in% getNamespaceExports("tidydiversity")) {
+    return(NULL)
+  }
+  # names that sort in the matrix's own order, so the DCA sees the same
+  # matrix and gives the same answer as vegan's DCA called directly
+  long <- data.frame(
+    site = rep(sprintf("s%07d", seq_len(nrow(comm))), each = ncol(comm)),
+    species = rep(sprintf("p%07d", seq_len(ncol(comm))), times = nrow(comm)),
+    abundance = as.vector(t(comm))
+  )
+  long <- long[long$abundance > 0, , drop = FALSE]
+  res <- tryCatch(
+    suppressWarnings(tidydiversity::ord_advise(long, abundance = "abundance")),
+    error = function(e) NULL
+  )
+  len <- res$gradient_length
+  if (is.numeric(len) && length(len) == 1 && is.finite(len)) unname(len) else NULL
+}
+
+tv_gradient_length_vegan <- function(comm) {
   y <- if (all(comm %in% c(0, 1))) comm else log1p(comm)
   dca <- tryCatch(suppressWarnings(vegan::decorana(y)), error = function(e) NULL)
   if (is.null(dca)) {
