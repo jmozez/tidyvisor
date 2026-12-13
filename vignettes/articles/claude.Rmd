@@ -7,8 +7,8 @@ knitr::opts_chunk$set(collapse = TRUE, comment = "#>")
 has_ord <- rlang::is_installed(c("tidydiversity", "vegan", "ggplot2"))
 ```
 
-**Experimental.** `tv_mcp_server()` and its tools may change before they
-are part of a release.
+**Experimental.** `tv_mcp_server()` and its tools are new in tidyvisor
+0.3.0 and may change in later versions.
 
 `tv_mcp_server()` lets an AI assistant such as Claude Desktop, Claude
 Code, VS Code, Grok Build, Gemini CLI or Posit Assistant use tidyvisor on
