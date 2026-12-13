@@ -28,8 +28,9 @@
 #' @param dir The data folder Claude Desktop suggests; it can be changed when
 #'   the extension is installed and later in its settings. Defaults to a
 #'   folder `tidyvisor-data` in the home folder.
-#' @param rscript The R that runs the server. Defaults to the `Rscript` of the
-#'   R running this function.
+#' @param rscript The R that runs the server, as a full path to `Rscript`
+#'   (used as given). Defaults to the `Rscript` of the R running this
+#'   function.
 #' @return The path of the bundle, invisibly.
 #' @seealso [tv_mcp_server()], [tv_mcp_config()]
 #' @export
@@ -45,8 +46,8 @@ tv_mcp_bundle <- function(file = "tidyvisor.mcpb", dir = NULL, rscript = NULL) {
   os <- tv_os()
   if (is.null(rscript)) {
     rscript <- file.path(R.home("bin"), if (os == "windows") "Rscript.exe" else "Rscript")
+    rscript <- normalizePath(rscript, winslash = "/", mustWork = FALSE)
   }
-  rscript <- normalizePath(rscript, winslash = "/", mustWork = FALSE)
   if (is.null(dir)) {
     dir <- "${HOME}/tidyvisor-data"
   } else {

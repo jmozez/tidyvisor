@@ -13,8 +13,9 @@ tv_mcp_bundle(file = "tidyvisor.mcpb", dir = NULL, rscript = NULL)
 the extension is installed and later in its settings. Defaults to a
 folder \code{tidyvisor-data} in the home folder.}
 
-\item{rscript}{The R that runs the server. Defaults to the \code{Rscript} of the
-R running this function.}
+\item{rscript}{The R that runs the server, as a full path to \code{Rscript}
+(used as given). Defaults to the \code{Rscript} of the R running this
+function.}
 }
 \value{
 The path of the bundle, invisibly.
