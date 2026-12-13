@@ -8,7 +8,9 @@ has_ord <- rlang::is_installed(c("tidydiversity", "vegan", "ggplot2"))
 ```
 
 **Experimental.** `tv_mcp_server()` and its tools are new in tidyvisor
-0.3.0 and may change in later versions.
+0.3.0 and may change in later versions. The analysis tools for the six
+other companion packages and the one-click Claude Desktop extension
+(`tv_mcp_bundle()`) are new in the development version.
 
 `tv_mcp_server()` lets an AI assistant such as Claude Desktop, Claude
 Code, VS Code, Grok Build, Gemini CLI or Posit Assistant use tidyvisor on
@@ -32,7 +34,37 @@ assistant chooses the tool and explains the answer.
 | `epidemic_growth` | Growth rate and doubling time with `tidymapr::epi_growth_rate()` |
 | `plot_result` | Draws a result, saves it as a PNG file and shows the picture in the chat; ordinations get site labels and, if you ask, a site variable such as elevation as contours |
 
-Every analysis returns the R code that reproduces it.
+The other companion packages add analysis tools, one for each of their
+main analyses:
+
+| Package | Tool | What it does |
+|---|---|---|
+| tidysoilr | `soil_texture` | USDA or FAO texture classes from sand, silt and clay; draws the texture triangle |
+| | `soil_water_retention` | van Genuchten water retention curves and available water |
+| | `soil_carbon_stock` | Soil organic carbon stock of each profile to a fixed depth |
+| tidyepidemio | `epi_association` | Risk ratio or odds ratio with the 2 x 2 counts |
+| | `epi_stratified` | Mantel-Haenszel odds ratio across the strata of a confounder |
+| | `diagnostic_accuracy` | Sensitivity, specificity, predictive values and likelihood ratios |
+| | `survival_curve` | Kaplan-Meier survival by group, with the median and survival at chosen times |
+| tidymetr | `meta_analysis` | Effect sizes and a random-effects meta-analysis; draws the forest plot |
+| | `meta_regression` | Meta-regression on study-level moderators |
+| | `publication_bias` | Egger's test and trim-and-fill for a stored meta-analysis |
+| tidypopr | `population_growth` | Exponential, logistic and Gompertz growth, compared by AIC |
+| | `population_viability` | Risk of falling below a quasi-extinction threshold |
+| | `hardy_weinberg` | Hardy-Weinberg tests per locus and population |
+| | `genetic_differentiation` | Fst between populations |
+| tidybiotek | `dose_response` | Four-parameter dose-response curves with EC50 or IC50 |
+| | `enzyme_kinetics` | Michaelis-Menten Vmax and Km |
+| | `qpcr_expression` | Relative expression by delta-delta Ct |
+| | `microbial_growth` | Growth rate, lag and doubling time of cultures |
+| tidyinvadr | `invasion_spread` | Spread rate of an invasion from dated records |
+| | `lag_phase` | Whether an invasion lagged before it expanded |
+| | `establishment` | Establishment against propagule pressure, with n50 |
+| | `dispersal_kernel` | Dispersal kernels, compared by AIC |
+
+Each runs one function of its package, with the columns you name, and
+`interpret` and `plot_result` work on its result where the package can
+explain or draw it. Every analysis returns the R code that reproduces it.
 
 ## What stays on your computer
 
@@ -44,6 +76,8 @@ built to return summaries:
 - `load_data` returns the column names, types and counts of missing
   values, never the values.
 - Tables are cut to 50 rows, and numbers are rounded.
+- The epidemiology tools return estimates and counts per group (a risk
+  ratio with its 2 x 2 table, survival by group), never a person's record.
 - Plots are saved in a `tidyvisor-output` folder inside your data folder.
 - No tool runs R code sent by the assistant, and mcptools' own tools for
   reaching your R sessions are switched off.
@@ -59,6 +93,15 @@ ggrepel for plots, and readxl for Excel files.
 install.packages(
   c("tidyvisor", "mcptools", "ellmer", "jsonlite", "tidydiversity", "tidymapr",
     "vegan", "ggplot2", "ggrepel", "readxl"),
+  repos = c("https://jmozez.r-universe.dev", "https://cloud.r-project.org")
+)
+```
+
+For the tools of the other companion packages, install those you use:
+
+```r
+install.packages(
+  c("tidysoilr", "tidyepidemio", "tidymetr", "tidypopr", "tidybiotek", "tidyinvadr"),
   repos = c("https://jmozez.r-universe.dev", "https://cloud.r-project.org")
 )
 ```
@@ -93,6 +136,30 @@ write.csv(data.frame(
 ```
 
 ## 3. Add tidyvisor to your assistant
+
+### Claude Desktop in one click
+
+For Claude Desktop, `tv_mcp_bundle()` makes an extension file that
+installs tidyvisor without editing any settings. Run this once in R (or
+RStudio) on the computer where Claude Desktop runs:
+
+```r
+tidyvisor::tv_mcp_bundle()
+```
+
+It writes `tidyvisor.mcpb` in R's working folder (`getwd()` shows where).
+Double-click the file, or drag it onto Claude Desktop, then choose
+Install. Claude Desktop lists the tools and asks for the data folder:
+choose the `tidyvisor-data` folder you made above. To change the folder
+later, open Settings, then Extensions, then tidyvisor.
+
+The extension holds only the settings and a two-line script that starts
+the server with the R you ran `tv_mcp_bundle()` in, so R and the packages
+must stay installed. After you install a new version of R, make the file
+again and install it again. Claude Desktop may say the extension is not
+signed: that only means it did not come from its extension directory.
+
+### Other assistants, or Claude Desktop by hand
 
 Each assistant needs to know how to start the server: the full path to
 `Rscript`, and the R code `tidyvisor::tv_mcp_server(dir = "...")` with
@@ -273,6 +340,46 @@ that the groups hold up.
 ## More questions to try
 
 Each of these was checked against running the R function by hand.
+The examples for the six other companions use the data that come with
+them; this writes them to your data folder:
+
+```r
+d <- file.path(Sys.getenv(if (.Platform$OS.type == "windows") "USERPROFILE" else "HOME"), "tidyvisor-data")
+write.csv(tidysoilr::soil_retention_lab, file.path(d, "retention.csv"), row.names = FALSE)
+bcg <- tidymetr::bcg_trials
+bcg$n_vacc <- bcg$tpos + bcg$tneg
+bcg$n_ctrl <- bcg$cpos + bcg$cneg
+write.csv(bcg, file.path(d, "bcg.csv"), row.names = FALSE)
+write.csv(tidypopr::grizzly, file.path(d, "grizzly.csv"), row.names = FALSE)
+write.csv(tidypopr::reef_fish, file.path(d, "reef_fish.csv"), row.names = FALSE)
+write.csv(tidybiotek::qpcr_sim, file.path(d, "qpcr.csv"), row.names = FALSE)
+write.csv(tidyinvadr::inv_introductions, file.path(d, "introductions.csv"), row.names = FALSE)
+```
+
+* "How much water can each soil sample in `retention.csv` hold for
+  plants?" `soil_water_retention` fits a van Genuchten curve to each
+  sample (water content in `theta`, head in cm in `h_cm`). The fine-textured
+  sample S09 holds the most available water, 0.148 m3/m3 or 44 mm in 30 cm
+  of soil; the sands hold about 1 mm or less.
+* "Does BCG vaccine prevent tuberculosis? Use `bcg.csv`." `meta_analysis`
+  with the risk ratio pools 13 trials: log risk ratio -0.71 (a risk ratio
+  of 0.49), with large heterogeneity (I² 92%). `meta_regression` on
+  `ablat` explains three quarters of it: trials further from the equator
+  found more protection. These match metafor's `rma()`.
+* "Is the Yellowstone grizzly population in `grizzly.csv` at risk?"
+  `population_growth` prefers exponential growth (r = 0.021 a year,
+  doubling in 34 years), and `population_viability` gives a 0.2% chance
+  of falling below 20 bears within 50 years, the same as Dennis's formula
+  by hand.
+* "Are the reef fish in `reef_fish.csv` in Hardy-Weinberg equilibrium, and
+  how different are the reefs?" Five of 48 tests have p < 0.05, all in
+  Milne Bay; Fst over all loci is 0.064.
+* "Which genes did heat shock switch on in `qpcr.csv`, with gapA as the
+  reference gene?" `qpcr_expression`: ibpA rose 14-fold at 42 °C and
+  58-fold at 46 °C.
+* "How many individuals must be released for an introduction in
+  `introductions.csv` to establish?" `establishment` gives n50 = 17: with
+  17 individuals released, half of introductions establish.
 
 * "How diverse are the frogs at each site in `frogs.csv`? Draw it." The
   `diversity` tool gives Hill numbers per site: the site at 1,700 m has

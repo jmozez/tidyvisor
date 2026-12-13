@@ -26,15 +26,15 @@ tool_text <- function(res) {
   res
 }
 
-test_that("the server serves nine tools, none of which runs code", {
+test_that("the server serves the phase 1 tools, none of which runs code", {
   tools <- tv_mcp_tools()
-  expect_length(tools, 9)
+  expect_length(tools, 9 + length(tv_mcp_analyses()))
   expect_true(all(vapply(tools, inherits, TRUE, "ellmer::ToolDef")))
   nms <- vapply(tools, function(t) t@name, "")
-  expect_setequal(nms, c(
+  expect_true(all(c(
     "list_advisors", "load_data", "advise", "interpret", "power_analysis",
     "diversity", "ordination", "epidemic_growth", "plot_result"
-  ))
+  ) %in% nms))
   expect_false(any(grepl("eval|run_r|code", nms)))
 })
 
