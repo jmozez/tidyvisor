@@ -40,14 +40,15 @@ so install them once:
 
 \if{html}{\out{<div class="sourceCode r">}}\preformatted{install.packages(
   c("mcptools", "ellmer", "jsonlite", "tidydiversity", "tidymapr",
-    "vegan", "ggplot2", "readxl"),
+    "vegan", "ggplot2", "ggrepel", "readxl"),
   repos = c("https://jmozez.r-universe.dev", "https://cloud.r-project.org")
 )
 }\if{html}{\out{</div>}}
 
 tidydiversity does the diversity and ordination tools and needs vegan for
 ordinations and for its advice on community data; tidymapr does
-\code{epidemic_growth}; ggplot2 draws \code{plot_result}; readxl reads Excel files.
+\code{epidemic_growth}; ggplot2 draws \code{plot_result} and ggrepel keeps its
+labels apart; readxl reads Excel files.
 When a tool needs a package that is missing, it says which one and gives
 the \code{install.packages()} line, so the assistant can pass it on; after
 installing, the tool works without restarting the assistant. The server

@@ -216,7 +216,7 @@ Install the packages the tools need once:
 ```r
 install.packages(
   c("mcptools", "ellmer", "jsonlite", "tidydiversity", "tidymapr",
-    "vegan", "ggplot2", "readxl"),
+    "vegan", "ggplot2", "ggrepel", "readxl"),
   repos = c("https://jmozez.r-universe.dev", "https://cloud.r-project.org")
 )
 ```

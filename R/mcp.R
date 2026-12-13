@@ -28,14 +28,15 @@
 #' ```r
 #' install.packages(
 #'   c("mcptools", "ellmer", "jsonlite", "tidydiversity", "tidymapr",
-#'     "vegan", "ggplot2", "readxl"),
+#'     "vegan", "ggplot2", "ggrepel", "readxl"),
 #'   repos = c("https://jmozez.r-universe.dev", "https://cloud.r-project.org")
 #' )
 #' ```
 #'
 #' tidydiversity does the diversity and ordination tools and needs vegan for
 #' ordinations and for its advice on community data; tidymapr does
-#' `epidemic_growth`; ggplot2 draws `plot_result`; readxl reads Excel files.
+#' `epidemic_growth`; ggplot2 draws `plot_result` and ggrepel keeps its
+#' labels apart; readxl reads Excel files.
 #' When a tool needs a package that is missing, it says which one and gives
 #' the `install.packages()` line, so the assistant can pass it on; after
 #' installing, the tool works without restarting the assistant. The server
@@ -95,8 +96,9 @@ tv_mcp_server <- function(dir = getwd(), max_rows = 50) {
 
 # Every package that one of the tools needs beyond tidyvisor's own imports:
 # the companions that do the analyses, vegan for ordinations and their advice,
-# ggplot2 for plots and readxl for Excel files.
-tv_mcp_packages <- c("tidydiversity", "tidymapr", "vegan", "ggplot2", "readxl")
+# ggplot2 for plots, ggrepel to keep plot labels apart, and readxl for Excel
+# files.
+tv_mcp_packages <- c("tidydiversity", "tidymapr", "vegan", "ggplot2", "ggrepel", "readxl")
 
 # Packages an advisor needs besides its own package
 tv_mcp_advisor_needs <- list(tidydiversity = "vegan")
@@ -313,18 +315,43 @@ tv_mcp_safely <- function(fun) {
     args <- args[!vapply(args, is.null, TRUE)]
     res <- NULL
     err <- NULL
+    warn <- character()
     utils::capture.output(
-      res <- tryCatch(do.call(FUN, args), error = function(e) {
-        err <<- tv_mcp_error_text(e)
-        NULL
-      })
+      res <- tryCatch(
+        withCallingHandlers(do.call(FUN, args), warning = function(w) {
+          warn <<- c(warn, cli::ansi_strip(conditionMessage(w)))
+          invokeRestart("muffleWarning")
+        }),
+        error = function(e) {
+          err <<- tv_mcp_error_text(e)
+          NULL
+        }
+      )
     )
     if (!is.null(err)) {
       return(ellmer::ContentToolResult(error = err))
     }
-    res
+    tv_mcp_add_warnings(res, unique(warn))
   }, list(FUN = fun))
   wrapped
+}
+
+# Warnings from R go back to the assistant with the result, because some
+# (an NMDS stress of zero, a model that did not converge) change how the
+# result should be read.
+tv_mcp_add_warnings <- function(res, warn) {
+  if (!length(warn)) {
+    return(res)
+  }
+  txt <- paste(c("", "Warnings from R:", paste("*", warn)), collapse = "\n")
+  if (is.character(res)) {
+    paste0(res, txt)
+  } else if (is.list(res) && length(res) && is.character(res[[1]])) {
+    res[[1]] <- paste0(res[[1]], txt)
+    res
+  } else {
+    res
+  }
 }
 
 # ---- The tools ------------------------------------------------------------------
@@ -446,28 +473,51 @@ tv_mcp_diversity <- function(data_id, site = "site", species = "species", abunda
   )
 }
 
+# Dissimilarities that vegan::vegdist() offers and suit community data
+tv_mcp_distances <- c(
+  "bray", "jaccard", "kulczynski", "horn", "morisita", "gower", "altGower",
+  "euclidean", "manhattan", "chord", "hellinger", "chisq"
+)
+
 tv_mcp_ordination <- function(data_id, site = "site", species = "species", abundance = NULL,
-                              method = "pca", transform = NULL) {
+                              method = "pca", transform = NULL, distance = NULL, seed = NULL) {
   tv_mcp_need(c("tidydiversity", "vegan"), "for the ordination tool")
   x <- tv_mcp_get(data_id)$value
   tv_mcp_check_columns(x, list(site, species, abundance))
+  uses_distance <- method %in% c("pcoa", "nmds")
+  if (!is.null(distance) && !distance %in% tv_mcp_distances) {
+    cli::cli_abort("{.arg distance} must be one of {.val {tv_mcp_distances}}.")
+  }
+  note <- NULL
+  if (!is.null(distance) && !uses_distance) {
+    note <- sprintf("Note: a distance applies to PCoA and NMDS only, so \"%s\" was not used by %s.", distance, toupper(method))
+    distance <- NULL
+  }
+  if (method == "nmds" && is.null(seed)) seed <- 1
   ab <- if (is.null(abundance)) NULL else rlang::sym(abundance)
-  res <- rlang::inject(tidydiversity::ord_fit(
-    x, site = !!rlang::sym(site), species = !!rlang::sym(species), abundance = !!ab,
-    method = !!method, transform = !!transform
-  ))
+  args <- list(
+    site = rlang::sym(site), species = rlang::sym(species), abundance = ab,
+    method = method, transform = transform
+  )
+  if (!is.null(distance)) args$distance <- distance
+  if (!is.null(seed)) args$seed <- seed
+  res <- rlang::inject(tidydiversity::ord_fit(x, !!!args))
   id <- tv_mcp_store(res, "results", list(data_id = data_id))
   call <- sprintf(
-    "ord <- tidydiversity::ord_fit(data, site = %s, species = %s%s, method = \"%s\"%s)",
+    "ord <- tidydiversity::ord_fit(data, site = %s, species = %s%s, method = \"%s\"%s%s%s)",
     site, species, if (is.null(abundance)) "" else paste0(", abundance = ", abundance),
-    method, if (is.null(transform)) "" else sprintf(", transform = \"%s\"", transform)
+    method, if (is.null(transform)) "" else sprintf(", transform = \"%s\"", transform),
+    if (is.null(distance)) "" else sprintf(", distance = \"%s\"", distance),
+    if (is.null(seed)) "" else sprintf(", seed = %s", format(seed))
   )
   tv_mcp_text(
     sprintf("Ordination stored as %s. Call interpret with this id to explain it, or plot_result to draw it.", id),
+    note,
     "",
     tv_text(res),
     "",
-    tv_mcp_table(res$axes),
+    # NMDS axes have no eigenvalues, so there is no table to show
+    if (!is.null(res$axes) && !all(is.na(res$axes$explained))) tv_mcp_table(res$axes),
     "",
     tv_mcp_code(data_id, call)
   )
@@ -499,24 +549,68 @@ tv_mcp_epidemic_growth <- function(data_id, date, cases = NULL, unit = "day") {
   )
 }
 
-tv_mcp_plot_result <- function(result_id) {
+tv_mcp_plot_result <- function(result_id, site_labels = TRUE, surface = NULL, species = NULL) {
   tv_mcp_need("ggplot2", "to draw results")
   res <- tv_mcp_get(result_id, "results")$value
+  is_ord <- inherits(res, "td_ordination")
+  if (!is_ord && !is.null(surface)) {
+    cli::cli_abort("{.arg surface} can be drawn on an ordination only.")
+  }
+  notes <- NULL
+  if (is_ord) {
+    site_vars <- setdiff(names(res$sites), c("site", grep("^axis", names(res$sites), value = TRUE)))
+    if (!is.null(surface) && !surface %in% site_vars) {
+      cli::cli_abort(c(
+        "{.val {surface}} is not a site variable of this ordination.",
+        i = if (length(site_vars)) "Site variables: {.val {site_vars}}." else "This ordination has no site variables."
+      ))
+    }
+    if (!tv_mcp_is_installed("ggrepel")) {
+      notes <- paste(
+        "Labels may overlap: install ggrepel in R to place them apart, then draw the plot again:",
+        tv_mcp_install_line("ggrepel")
+      )
+    }
+  }
   out <- file.path(tv_mcp$dir, "tidyvisor-output")
   dir.create(out, showWarnings = FALSE)
-  file <- file.path(out, paste0(result_id, ".png"))
+  name <- paste0(result_id, ".png")
+  k <- 1
+  while (file.exists(file.path(out, name))) {
+    k <- k + 1
+    name <- sprintf("%s-%d.png", result_id, k)
+  }
+  file <- file.path(out, name)
   has_autoplot <- any(vapply(class(res), function(cl) {
     !is.null(utils::getS3method("autoplot", cl, optional = TRUE, envir = asNamespace("ggplot2")))
   }, TRUE))
+  code <- NULL
   grDevices::png(file, width = 7, height = 5, units = "in", res = 100)
   ok <- FALSE
   on.exit(if (!ok) grDevices::dev.off(), add = TRUE)
-  p <- if (has_autoplot) ggplot2::autoplot(res) else graphics::plot(res)
+  p <- if (is_ord) {
+    args <- list(site_labels = isTRUE(site_labels))
+    if (!is.null(surface)) args$surface <- rlang::sym(surface)
+    if (!is.null(species)) args$species <- as.integer(species)
+    code <- sprintf(
+      "ggplot2::autoplot(ord%s)",
+      paste0(", ", names(args), " = ", vapply(args, function(a) if (is.integer(a)) as.character(a) else paste(deparse(a), collapse = ""), ""), collapse = "")
+    )
+    rlang::inject(ggplot2::autoplot(res, !!!args))
+  } else if (has_autoplot) {
+    ggplot2::autoplot(res)
+  } else {
+    graphics::plot(res)
+  }
   if (inherits(p, "ggplot")) print(p)
   grDevices::dev.off()
   ok <- TRUE
   list(
-    tv_mcp_text(sprintf("Saved the plot of %s as tidyvisor-output/%s.png in the data folder.", result_id, result_id)),
+    tv_mcp_text(
+      sprintf("Saved the plot of %s as tidyvisor-output/%s in the data folder.", result_id, name),
+      notes,
+      if (!is.null(code)) c("R code for this plot, after the ordination:", "```r", code, "```")
+    ),
     ellmer::content_image_file(file, resize = "none")
   )
 }
@@ -592,7 +686,9 @@ tv_mcp_tools <- function() {
         species = t("Column of species names. Default \"species\".", required = FALSE),
         abundance = t("Column of counts; omit for presence-only data.", required = FALSE),
         method = ellmer::type_enum(c("pca", "ca", "dca", "pcoa", "nmds"), "Ordination method. Default \"pca\".", required = FALSE),
-        transform = t("Transformation of the counts, such as \"hellinger\". Omit for none.", required = FALSE)
+        transform = t("Transformation of the counts, such as \"hellinger\". Omit for none.", required = FALSE),
+        distance = ellmer::type_enum(tv_mcp_distances, "Dissimilarity for PCoA and NMDS, such as \"bray\" (Bray-Curtis, the default). Ignored by PCA, CA and DCA.", required = FALSE),
+        seed = ellmer::type_integer("Random seed for NMDS, so the result can be repeated. Default 1.", required = FALSE)
       )
     ),
     tool(tv_mcp_epidemic_growth, "epidemic_growth",
@@ -605,8 +701,13 @@ tv_mcp_tools <- function() {
       )
     ),
     tool(tv_mcp_plot_result, "plot_result",
-      "Draw a stored result (an ordination, Hill numbers or a growth curve). Saves a PNG file in the data folder's tidyvisor-output folder and returns the picture.",
-      list(result_id = t("Id returned by an analysis tool."))
+      "Draw a stored result (an ordination, Hill numbers or a growth curve). Saves a PNG file in the data folder's tidyvisor-output folder and returns the picture. For an ordination, sites are labelled, and a numeric site variable such as elevation can be drawn as contours.",
+      list(
+        result_id = t("Id returned by an analysis tool."),
+        site_labels = ellmer::type_boolean("Ordinations: label the sites. Default true.", required = FALSE),
+        surface = t("Ordinations: a numeric site variable, such as \"elevation\", drawn as fitted contours over the diagram.", required = FALSE),
+        species = ellmer::type_integer("Ordinations: how many species to draw and label, those best represented. Default 10.", required = FALSE)
+      )
     )
   )
 }

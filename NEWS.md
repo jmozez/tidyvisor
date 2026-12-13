@@ -13,6 +13,17 @@
   an R error; the server lists missing packages in the assistant's log when
   it starts, and `list_advisors` shows them. The README now shows how to
   install everything the tools need and how to add the server to Claude.
+* The built-in vegan advisor now asks tidydiversity for the gradient length
+  (the longest DCA axis) when tidydiversity is installed, instead of
+  calling vegan's DCA itself. The result is the same; without tidydiversity
+  it still calls vegan directly.
+* MCP `ordination` takes a `distance` (such as Bray-Curtis) and a `seed`
+  for NMDS and PCoA, and `plot_result` labels the sites, draws a numeric
+  site variable such as elevation as contours (`surface`) and sets how many
+  species are labelled, all through `tidydiversity::ord_fit()` and its
+  `autoplot()`. Labels are kept apart when ggrepel is installed, and the
+  tools pass R's warnings, such as an NMDS stress near zero, back with
+  their results.
 
 # tidyvisor 0.2.0
 
