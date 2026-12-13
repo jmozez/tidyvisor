@@ -35,6 +35,18 @@
 #' @param title A short description shown by [advisors()].
 #' @return The registry entry, invisibly.
 #' @export
+#' @examples
+#' # A package registers its advisor, usually from .onLoad(); "stats"
+#' # stands in for that package here
+#' register_advisor(
+#'   package = "stats",
+#'   questions = "toy",
+#'   classes = "toy_fit",
+#'   advise = function(x, ...) paste("The data have", nrow(x), "rows."),
+#'   interpret = function(x, ...) "A toy result.",
+#'   title = "A toy advisor"
+#' )
+#' advisors()
 register_advisor <- function(package, questions, classes, advise, interpret,
                              claims = function(x, args) FALSE, title = package) {
   stopifnot(
