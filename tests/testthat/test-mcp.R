@@ -186,3 +186,72 @@ test_that("tables are cut to max_rows and rounded", {
   expect_true(any(grepl("0.3333", out, fixed = TRUE)))
   expect_false(any(grepl("0.33333", out, fixed = TRUE)))
 })
+
+test_that("a missing package is named, with the line that installs it", {
+  expect_identical(tv_mcp_install_line("vegan"), "install.packages(\"vegan\")")
+  expect_identical(
+    tv_mcp_install_line(c("tidymapr", "vegan")),
+    paste0(
+      "install.packages(c(\"tidymapr\", \"vegan\"), ",
+      "repos = c(\"https://jmozez.r-universe.dev\", \"https://cloud.r-project.org\"))"
+    )
+  )
+
+  mcp_folder()
+  local_mocked_bindings(tv_mcp_is_installed = function(pkg) !pkg %in% c("vegan", "tidymapr"))
+  expect_error(tv_mcp_need("vegan", "for the test"), class = "tv_mcp_missing_package")
+  expect_silent(tv_mcp_need(c("stats", NULL)))
+
+  msg <- tool_text(tv_mcp_safely(tv_mcp_epidemic_growth)(data_id = "data1", date = "week"))
+  expect_match(msg, "The R package tidymapr is needed for the epidemic_growth tool", fixed = TRUE)
+  expect_match(msg, "jmozez.r-universe.dev", fixed = TRUE)
+  expect_match(msg, "call the tool again")
+})
+
+test_that("advise says vegan is missing before tidydiversity's advice", {
+  skip_if_not_installed("tidydiversity")
+  mcp_folder()
+  tv_mcp_load_data("frogs.csv")
+  local_mocked_bindings(tv_mcp_is_installed = function(pkg) pkg != "vegan")
+  advise_tool <- tv_mcp_safely(tv_mcp_advise)
+
+  for (q in c("auto", "explore")) {
+    msg <- tool_text(advise_tool(
+      data_id = "data1", question = q, columns = "{\"abundance\": \"abundance\"}"
+    ))
+    expect_match(msg, "^ERROR: The R package vegan is needed for tidydiversity's advice")
+    expect_match(msg, "install.packages(\"vegan\")", fixed = TRUE)
+  }
+
+  # other advisors are not held up by vegan
+  out <- tool_text(tv_mcp_safely(tv_mcp_power)(design = "two_groups", delta = 5, sd = 8))
+  expect_no_match(out, "vegan")
+
+  ord <- tool_text(tv_mcp_safely(tv_mcp_ordination)(data_id = "data1", abundance = "abundance"))
+  expect_match(ord, "vegan is needed for the ordination tool", fixed = TRUE)
+
+  listing <- tool_text(tv_mcp_safely(tv_mcp_list_advisors)())
+  expect_match(listing, "tidydiversity (installed, but also needs vegan", fixed = TRUE)
+})
+
+test_that("a question of an advisor that is not installed names its package", {
+  mcp_folder()
+  tv_mcp_load_data("cases.csv")
+  local_mocked_bindings(
+    tv_registry = function() tv_env$advisors["stats"],
+    tv_mcp_is_installed = function(pkg) pkg != "tidymapr"
+  )
+  msg <- tool_text(tv_mcp_safely(tv_mcp_advise)(data_id = "data1", question = "epidemic"))
+  expect_match(msg, "tidymapr is needed to answer the question \"epidemic\"", fixed = TRUE)
+})
+
+test_that("a package a companion asks for deep inside gets the install line too", {
+  mcp_folder()
+  deep <- tv_mcp_safely(function() rlang::check_installed("notarealpackage123", "for a test."))
+  msg <- tool_text(deep())
+  expect_match(msg, "The R package notarealpackage123 is needed", fixed = TRUE)
+  expect_match(msg, "install.packages(\"notarealpackage123\")", fixed = TRUE)
+
+  base_missing <- tv_mcp_safely(function() loadNamespace("notarealpackage123"))
+  expect_match(tool_text(base_missing()), "install.packages(\"notarealpackage123\")", fixed = TRUE)
+})

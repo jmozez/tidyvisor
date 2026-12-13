@@ -7,6 +7,12 @@
   results and draw them. It needs the suggested packages mcptools and
   ellmer. Tools return summaries, never the rows of the data, and none of
   them runs R code sent by the assistant.
+* The MCP tools now check for the packages they need before they run. When
+  one is missing, such as vegan for advice on community data, the tool
+  names it and gives the `install.packages()` line instead of failing with
+  an R error; the server lists missing packages in the assistant's log when
+  it starts, and `list_advisors` shows them. The README now shows how to
+  install everything the tools need and how to add the server to Claude.
 
 # tidyvisor 0.2.0
 
