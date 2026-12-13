@@ -70,13 +70,22 @@ not need to restart.
 ## 2. Make a data folder
 
 The assistant can read files from this folder only. This makes one called
-`tidyvisor-data` in your home folder and puts two example files in it, the
-PNG frog counts and a short series of weekly cases:
+`tidyvisor-data` in your home folder and puts four example files in it:
+three Papua New Guinea data sets that come with tidydiversity, and a short
+series of weekly cases.
+
+* `frogs.csv`: frog counts at 8 sites from 200 m to 3,700 m on Mt Wilhelm.
+* `ants.csv`: ants recorded at baits on the same gradient, 5 sites from
+  200 m to 2,200 m.
+* `butterflies.csv`: butterflies counted on 36 days at Wanang, in the
+  lowland forest of Madang Province.
 
 ```r
 d <- file.path(Sys.getenv(if (.Platform$OS.type == "windows") "USERPROFILE" else "HOME"), "tidyvisor-data")
 dir.create(d, showWarnings = FALSE)
 write.csv(tidydiversity::png_frogs, file.path(d, "frogs.csv"), row.names = FALSE)
+write.csv(tidydiversity::png_ants, file.path(d, "ants.csv"), row.names = FALSE)
+write.csv(tidydiversity::wanang_butterflies, file.path(d, "butterflies.csv"), row.names = FALSE)
 write.csv(data.frame(
   week = format(seq(as.Date("2024-01-01"), by = "week", length.out = 12)),
   n = c(2, 3, 5, 4, 9, 12, 15, 24, 30, 41, 60, 77)
@@ -260,3 +269,27 @@ almost nowhere else. The elevation contours show that the first axis
 follows elevation. With 8 sites this is a description of the data, not a
 test; Claude can run NMDS on Bray-Curtis (`distance = "bray"`) to check
 that the groups hold up.
+
+## More questions to try
+
+Each of these was checked against running the R function by hand.
+
+* "How diverse are the frogs at each site in `frogs.csv`? Draw it." The
+  `diversity` tool gives Hill numbers per site: the site at 1,700 m has
+  the most species (18), and the two highest sites have 4 and 2.
+* "Run an NMDS on Bray-Curtis for the ants in `ants.csv`." Each species at
+  a bait counts once, because worker counts measure activity at the bait.
+  With only 5 sites the stress is zero, which says the sites are too few
+  for NMDS, not that the fit is excellent. The tool and `interpret` pass
+  the warning from R on, so the assistant should say so.
+* "Which ordination suits the butterflies in `butterflies.csv`, with the
+  days as sites?" The gradient is short (1.8 SD), so the advisor
+  recommends PCA on Hellinger-transformed counts, or NMDS.
+* "How fast are the cases in `cases.csv` growing?" The `epidemic_growth`
+  tool gives a growth rate of 0.32 a week, so cases double about every 2.1
+  weeks. If the counts in a
+  file rise and then fall, the tool says when they peak and which window
+  to fit, because a single rate over a rise and a fall comes out near zero.
+* "How many trees per forest type do I need to detect a difference of 2 m
+  in height, with a standard deviation of 4 m?" `power_analysis` needs no
+  data: 64 per group, the same as `power.t.test()`.
