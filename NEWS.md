@@ -1,4 +1,4 @@
-# tidyvisor (development version)
+# tidyvisor 0.2.0
 
 * New `tv_update()` keeps installed packages up to date. `tv_update()`
   updates them now and reports which packages changed; on Windows it
@@ -149,8 +149,6 @@
   variate analysis for groups of sites, variation partitioning between
   environment and space (`lon`, `lat`; `tidymapr::geo_varpart()`), and
   trait-environment analysis with dc-CA or RLQ (`traits`).
-
-# tidyvisor 0.2.0
 
 * New built-in advisors for six modelling packages, each with advice before
   fitting and an interpretation after it:
