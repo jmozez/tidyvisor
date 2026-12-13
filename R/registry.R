@@ -36,10 +36,11 @@
 #' @return The registry entry, invisibly.
 #' @export
 #' @examples
-#' # A package registers its advisor, usually from .onLoad(); "stats"
-#' # stands in for that package here
+#' # A package registers its advisor, usually from .onLoad(); "utils"
+#' # stands in for that package here (registering a package replaces its
+#' # existing entry, so a real package uses its own name)
 #' register_advisor(
-#'   package = "stats",
+#'   package = "utils",
 #'   questions = "toy",
 #'   classes = "toy_fit",
 #'   advise = function(x, ...) paste("The data have", nrow(x), "rows."),
