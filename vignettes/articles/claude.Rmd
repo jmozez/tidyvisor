@@ -147,7 +147,7 @@ RStudio) on the computer where Claude Desktop runs:
 tidyvisor::tv_mcp_bundle()
 ```
 
-It writes `tidyvisor.mcpb` in R's working folder (`getwd()` shows where).
+It writes `tidyvisor.mcpb` in the working folder of R (`getwd()` shows where).
 Double-click the file, or drag it onto Claude Desktop, then choose
 Install. Claude Desktop lists the tools and asks for the data folder:
 choose the `tidyvisor-data` folder you made above. To change the folder
