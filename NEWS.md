@@ -1,3 +1,13 @@
+# tidyvisor (development version)
+
+* New, experimental `tv_mcp_server()` runs tidyvisor as a local MCP server,
+  so that Claude Desktop, Claude Code and other AI assistants can list the
+  advisors, load a data file from one folder, ask for advice, run power
+  analysis, Hill numbers, ordination and epidemic growth, interpret the
+  results and draw them. It needs the suggested packages mcptools and
+  ellmer. Tools return summaries, never the rows of the data, and none of
+  them runs R code sent by the assistant.
+
 # tidyvisor 0.2.0
 
 * New `tv_update()` keeps installed packages up to date. `tv_update()`

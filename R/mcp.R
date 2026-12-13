@@ -1,0 +1,487 @@
+# nolint start: line_length_linter. Tool descriptions read better unbroken.
+
+#' Run tidyvisor as an MCP server for Claude and other AI assistants
+#'
+#' @description
+#' **Experimental.** `tv_mcp_server()` starts a local [Model Context
+#' Protocol](https://modelcontextprotocol.io) server, so that an AI assistant
+#' such as Claude Desktop or Claude Code can ask tidyvisor for advice and run
+#' a few analyses on data files in one folder on your computer. R does the
+#' statistics, with the same functions you call yourself; the assistant only
+#' chooses the tool and reads what it returns.
+#'
+#' The server is meant to be started by the assistant, not typed at the
+#' console. In Claude Code:
+#'
+#' ```sh
+#' claude mcp add -s user tidyvisor -- Rscript -e "tidyvisor::tv_mcp_server(dir = '~/tidyvisor-data')"
+#' ```
+#'
+#' In Claude Desktop, add the same command to `claude_desktop_config.json`
+#' (see the README of the pull request or the vignette for the exact text).
+#'
+#' @section Tools:
+#' | Tool | What it does |
+#' |---|---|
+#' | `list_advisors` | The advisors, whether each package is installed, and the questions each answers |
+#' | `load_data` | Reads a CSV or Excel file from the data folder and returns its columns, types and missing values (no rows) |
+#' | `advise` | Recommends the analysis for loaded data, with the code to run |
+#' | `interpret` | Explains a stored result in plain sentences |
+#' | `power_analysis` | Sample size or power with [tv_power()]; needs no data |
+#' | `diversity` | Hill numbers with `tidydiversity::div_hill()` |
+#' | `ordination` | An ordination with `tidydiversity::ord_fit()` |
+#' | `epidemic_growth` | Growth rate and doubling time with `tidymapr::epi_growth_rate()` |
+#' | `plot_result` | Draws a stored result, saves it as a PNG file and returns the picture |
+#'
+#' @section What reaches the assistant:
+#' Everything a tool returns is sent to the AI provider, so the tools return
+#' summaries, never the rows of your data:
+#'
+#' * Files are read only from `dir`; any other path is refused.
+#' * `load_data` returns the column names, types and counts of missing
+#'   values, not the values.
+#' * Tables are cut to `max_rows` rows and numbers are rounded.
+#' * Plots are saved in the folder `tidyvisor-output` inside `dir`.
+#' * No tool runs R code sent by the assistant, and mcptools' own tools for
+#'   reaching your R sessions are switched off.
+#'
+#' @param dir The folder the assistant may read data files from. Defaults to
+#'   the working directory, which for Claude Desktop is not a useful place,
+#'   so give it.
+#' @param max_rows The largest number of table rows a tool returns.
+#' @return `tv_mcp_server()` does not return while the server runs.
+#' @export
+#' @examples
+#' \dontrun{
+#' # Started by Claude, not at the console:
+#' tidyvisor::tv_mcp_server(dir = "~/tidyvisor-data")
+#' }
+tv_mcp_server <- function(dir = getwd(), max_rows = 50) {
+  rlang::check_installed(c("mcptools", "ellmer"), reason = "to run tidyvisor as an MCP server.")
+  tv_mcp_setup(dir = dir, max_rows = max_rows)
+  mcptools::mcp_server(tools = tv_mcp_tools(), session_tools = FALSE)
+}
+
+# State of the server: the data folder, and the data and results kept in
+# memory under short ids until the assistant closes.
+tv_mcp <- new.env(parent = emptyenv())
+
+tv_mcp_setup <- function(dir = getwd(), max_rows = 50) {
+  if (!rlang::is_string(dir) || !dir.exists(dir)) {
+    cli::cli_abort("{.arg dir} must be an existing folder, not {.val {dir}}.")
+  }
+  tv_mcp$dir <- normalizePath(dir, winslash = "/", mustWork = TRUE)
+  tv_mcp$max_rows <- max_rows
+  tv_mcp$data <- list()
+  tv_mcp$results <- list()
+  invisible(tv_mcp$dir)
+}
+
+tv_mcp_check_setup <- function() {
+  if (is.null(tv_mcp$dir)) {
+    cli::cli_abort("The server has no data folder; start it with {.fn tv_mcp_server}.")
+  }
+}
+
+# ---- Files: one folder, a few formats ---------------------------------------
+
+tv_mcp_path <- function(file) {
+  tv_mcp_check_setup()
+  if (!rlang::is_string(file) || !nzchar(file)) {
+    cli::cli_abort("Give {.arg file}, the name of a file in the data folder.")
+  }
+  ext <- tolower(tools::file_ext(file))
+  if (!ext %in% c("csv", "tsv", "txt", "xlsx", "xls")) {
+    cli::cli_abort("Only CSV, TSV, TXT and Excel files can be read, not {.val {file}}.")
+  }
+  path <- file.path(tv_mcp$dir, file)
+  if (!file.exists(path)) {
+    cli::cli_abort(c(
+      "There is no file {.val {file}} in the data folder.",
+      i = "Files there: {.val {tv_mcp_files()}}."
+    ))
+  }
+  # resolve "..", links and shortcuts, then check the file is still inside
+  real <- normalizePath(path, winslash = "/", mustWork = TRUE)
+  root <- sub("/*$", "/", tv_mcp$dir)
+  inside <- if (.Platform$OS.type == "windows") {
+    startsWith(tolower(real), tolower(root))
+  } else {
+    startsWith(real, root)
+  }
+  if (!inside) {
+    cli::cli_abort("{.val {file}} is outside the data folder, so it can't be read.")
+  }
+  real
+}
+
+tv_mcp_files <- function() {
+  f <- list.files(tv_mcp$dir, pattern = "\\.(csv|tsv|txt|xlsx|xls)$", ignore.case = TRUE)
+  if (length(f)) f else "none"
+}
+
+tv_mcp_read <- function(path) {
+  ext <- tolower(tools::file_ext(path))
+  x <- switch(ext,
+    csv = utils::read.csv(path, check.names = FALSE, stringsAsFactors = FALSE),
+    tsv = ,
+    txt = utils::read.delim(path, check.names = FALSE, stringsAsFactors = FALSE),
+    xlsx = ,
+    xls = {
+      rlang::check_installed("readxl", reason = "to read Excel files.")
+      as.data.frame(readxl::read_excel(path))
+    }
+  )
+  # text columns holding ISO dates (2024-01-31) become dates
+  for (j in which(vapply(x, is.character, TRUE))) {
+    v <- x[[j]][!is.na(x[[j]]) & nzchar(x[[j]])]
+    if (length(v) && all(grepl("^\\d{4}-\\d{2}-\\d{2}$", v))) {
+      d <- as.Date(x[[j]], format = "%Y-%m-%d")
+      if (!anyNA(d[!is.na(x[[j]]) & nzchar(x[[j]])])) x[[j]] <- d
+    }
+  }
+  tibble::as_tibble(x)
+}
+
+# ---- Storage of data and results ---------------------------------------------
+
+tv_mcp_store <- function(obj, kind = c("data", "results"), meta = list()) {
+  kind <- match.arg(kind)
+  id <- paste0(if (kind == "data") "data" else "result", length(tv_mcp[[kind]]) + 1)
+  tv_mcp[[kind]][[id]] <- c(list(value = obj), meta)
+  id
+}
+
+tv_mcp_get <- function(id, kind = c("data", "results")) {
+  kind <- match.arg(kind)
+  tv_mcp_check_setup()
+  hit <- tv_mcp[[kind]][[id]]
+  if (is.null(hit)) {
+    known <- names(tv_mcp[[kind]])
+    cli::cli_abort(c(
+      "There is no {if (kind == 'data') 'data set' else 'result'} with id {.val {id}}.",
+      i = if (length(known)) "Known ids: {.val {known}}." else if (kind == "data") "Load a file with load_data first."
+    ))
+  }
+  hit
+}
+
+tv_mcp_check_columns <- function(x, cols) {
+  cols <- unlist(cols)
+  bad <- setdiff(cols, names(x))
+  if (length(bad)) {
+    cli::cli_abort(c(
+      "{cli::qty(bad)}Column{?s} {.val {bad}} {cli::qty(bad)}{?is/are} not in the data.",
+      i = "Columns: {.val {names(x)}}."
+    ))
+  }
+  invisible(cols)
+}
+
+# ---- Text out -----------------------------------------------------------------
+
+# A table as text: at most `max_rows` rows, numbers rounded.
+tv_mcp_table <- function(x, max_rows = tv_mcp$max_rows %||% 50) {
+  x <- as.data.frame(x)
+  n <- nrow(x)
+  num <- vapply(x, is.numeric, TRUE)
+  x[num] <- lapply(x[num], function(v) signif(v, 4))
+  shown <- utils::head(x, max_rows)
+  txt <- utils::capture.output(print(shown, row.names = FALSE))
+  if (n > max_rows) txt <- c(txt, sprintf("(first %d of %d rows shown)", max_rows, n))
+  txt
+}
+
+tv_mcp_text <- function(...) paste(c(...), collapse = "\n")
+
+# The R code that reproduces a step, for the user to run.
+tv_mcp_code <- function(data_id, call) {
+  file <- tv_mcp_get(data_id)$file
+  c(
+    "R code to reproduce this:",
+    "```r",
+    sprintf("data <- %s", tv_mcp_read_call(file)),
+    call,
+    "```"
+  )
+}
+
+tv_mcp_read_call <- function(file) {
+  ext <- tolower(tools::file_ext(file))
+  if (ext %in% c("xlsx", "xls")) sprintf("readxl::read_excel(\"%s\")", file) else if (ext == "csv") sprintf("read.csv(\"%s\")", file) else sprintf("read.delim(\"%s\")", file)
+}
+
+# Wrap a tool function: print nothing on stdout (the protocol channel), and
+# turn an error into a tool error the assistant can read and act on.
+tv_mcp_safely <- function(fun) {
+  wrapped <- function() NULL
+  formals(wrapped) <- formals(fun)
+  body(wrapped) <- substitute({
+    args <- as.list(environment())
+    args <- args[!vapply(args, is.null, TRUE)]
+    res <- NULL
+    err <- NULL
+    utils::capture.output(
+      res <- tryCatch(do.call(FUN, args), error = function(e) {
+        err <<- cli::ansi_strip(conditionMessage(e))
+        NULL
+      })
+    )
+    if (!is.null(err)) {
+      return(ellmer::ContentToolResult(error = err))
+    }
+    res
+  }, list(FUN = fun))
+  wrapped
+}
+
+# ---- The tools ------------------------------------------------------------------
+
+tv_mcp_list_advisors <- function() {
+  a <- advisors()
+  a <- a[order(!a$installed, a$package), ]
+  lines <- sprintf(
+    "* %s (%s): %s. Questions: %s",
+    a$package, ifelse(a$installed, "installed", "not installed"), a$title,
+    vapply(a$questions, paste, "", collapse = ", ")
+  )
+  tv_mcp_text(
+    sprintf("%d advisors, %d installed. Use a question with the advise tool, or question = \"auto\".", nrow(a), sum(a$installed)),
+    lines
+  )
+}
+
+tv_mcp_load_data <- function(file) {
+  path <- tv_mcp_path(file)
+  x <- tv_mcp_read(path)
+  id <- tv_mcp_store(x, "data", list(file = file))
+  info <- data.frame(
+    column = names(x),
+    type = vapply(x, function(v) class(v)[1], ""),
+    missing = vapply(x, function(v) sum(is.na(v)), 0L),
+    distinct = vapply(x, function(v) length(unique(v)), 0L)
+  )
+  tv_mcp_text(
+    sprintf("Loaded %s as data id %s: %d rows, %d columns.", file, id, nrow(x), ncol(x)),
+    "Only the columns are shown here; the values stay on the user's computer.",
+    "",
+    tv_mcp_table(info, max_rows = 200)
+  )
+}
+
+tv_mcp_advise <- function(data_id, question = "auto", columns = "{}") {
+  x <- tv_mcp_get(data_id)$value
+  roles <- if (is.list(columns)) columns else jsonlite::fromJSON(columns, simplifyVector = TRUE)
+  if (length(roles) && (is.null(names(roles)) || any(!nzchar(names(roles))))) {
+    cli::cli_abort("{.arg columns} must be a JSON object of roles and column names, such as {{\"abundance\": \"count\"}}.")
+  }
+  roles <- lapply(roles, as.character)
+  tv_mcp_check_columns(x, roles)
+  adv <- do.call(advise, c(list(x, question = question), roles))
+  tv_mcp_text(tv_text(adv))
+}
+
+tv_mcp_interpret <- function(result_id) {
+  res <- tv_mcp_get(result_id, "results")
+  tv_mcp_text(tv_text(interpret(res$value)))
+}
+
+tv_mcp_power <- function(design, delta = NULL, sd = NULL, means = NULL, p1 = NULL, p2 = NULL,
+                         mean1 = NULL, ratio = NULL, theta = NULL, r2 = NULL, predictors = NULL,
+                         r = NULL, icc = NULL, per_site = NULL, power = NULL, alpha = NULL) {
+  args <- as.list(environment())
+  args <- args[!vapply(args, is.null, TRUE)]
+  adv <- do.call(tv_power, args)
+  tv_mcp_text(tv_text(adv))
+}
+
+tv_mcp_diversity <- function(data_id, site = "site", species = "species", abundance = NULL,
+                             q = c(0, 1, 2)) {
+  rlang::check_installed("tidydiversity", reason = "for the diversity tool.")
+  x <- tv_mcp_get(data_id)$value
+  tv_mcp_check_columns(x, list(site, species, abundance))
+  ab <- if (is.null(abundance)) NULL else rlang::sym(abundance)
+  res <- rlang::inject(tidydiversity::div_hill(
+    x, site = !!rlang::sym(site), species = !!rlang::sym(species), abundance = !!ab, q = !!q
+  ))
+  id <- tv_mcp_store(res, "results", list(data_id = data_id))
+  call <- sprintf(
+    "tidydiversity::div_hill(data, site = %s, species = %s%s, q = c(%s))",
+    site, species, if (is.null(abundance)) "" else paste0(", abundance = ", abundance),
+    paste(q, collapse = ", ")
+  )
+  tv_mcp_text(
+    sprintf("Hill numbers stored as %s (diversity of order q: q = 0 richness, q = 1 exponential Shannon, q = 2 inverse Simpson).", id),
+    "",
+    tv_mcp_table(res),
+    "",
+    tv_mcp_code(data_id, call)
+  )
+}
+
+tv_mcp_ordination <- function(data_id, site = "site", species = "species", abundance = NULL,
+                              method = "pca", transform = NULL) {
+  rlang::check_installed(c("tidydiversity", "vegan"), reason = "for the ordination tool.")
+  x <- tv_mcp_get(data_id)$value
+  tv_mcp_check_columns(x, list(site, species, abundance))
+  ab <- if (is.null(abundance)) NULL else rlang::sym(abundance)
+  res <- rlang::inject(tidydiversity::ord_fit(
+    x, site = !!rlang::sym(site), species = !!rlang::sym(species), abundance = !!ab,
+    method = !!method, transform = !!transform
+  ))
+  id <- tv_mcp_store(res, "results", list(data_id = data_id))
+  call <- sprintf(
+    "ord <- tidydiversity::ord_fit(data, site = %s, species = %s%s, method = \"%s\"%s)",
+    site, species, if (is.null(abundance)) "" else paste0(", abundance = ", abundance),
+    method, if (is.null(transform)) "" else sprintf(", transform = \"%s\"", transform)
+  )
+  tv_mcp_text(
+    sprintf("Ordination stored as %s. Call interpret with this id to explain it, or plot_result to draw it.", id),
+    "",
+    tv_text(res),
+    "",
+    tv_mcp_table(res$axes),
+    "",
+    tv_mcp_code(data_id, call)
+  )
+}
+
+tv_mcp_epidemic_growth <- function(data_id, date, cases = NULL, unit = "day") {
+  rlang::check_installed("tidymapr", reason = "for the epidemic_growth tool.")
+  x <- tv_mcp_get(data_id)$value
+  tv_mcp_check_columns(x, list(date, cases))
+  if (!inherits(x[[date]], "Date")) {
+    cli::cli_abort("Column {.val {date}} must hold dates written as YYYY-MM-DD.")
+  }
+  cs <- if (is.null(cases)) NULL else rlang::sym(cases)
+  res <- rlang::inject(tidymapr::epi_growth_rate(
+    x, date = !!rlang::sym(date), cases = !!cs, unit = !!unit
+  ))
+  id <- tv_mcp_store(res, "results", list(data_id = data_id))
+  call <- sprintf(
+    "g <- tidymapr::epi_growth_rate(data, date = %s%s, unit = \"%s\")",
+    date, if (is.null(cases)) "" else paste0(", cases = ", cases), unit
+  )
+  tv_mcp_text(
+    sprintf("Growth rate stored as %s. Call interpret with this id to explain it.", id),
+    "Only totals per time step are used; no individual records are returned.",
+    "",
+    tv_mcp_table(res$estimates),
+    "",
+    tv_mcp_code(data_id, call)
+  )
+}
+
+tv_mcp_plot_result <- function(result_id) {
+  rlang::check_installed("ggplot2", reason = "to draw results.")
+  res <- tv_mcp_get(result_id, "results")$value
+  out <- file.path(tv_mcp$dir, "tidyvisor-output")
+  dir.create(out, showWarnings = FALSE)
+  file <- file.path(out, paste0(result_id, ".png"))
+  has_autoplot <- any(vapply(class(res), function(cl) {
+    !is.null(utils::getS3method("autoplot", cl, optional = TRUE, envir = asNamespace("ggplot2")))
+  }, TRUE))
+  grDevices::png(file, width = 7, height = 5, units = "in", res = 100)
+  ok <- FALSE
+  on.exit(if (!ok) grDevices::dev.off(), add = TRUE)
+  p <- if (has_autoplot) ggplot2::autoplot(res) else graphics::plot(res)
+  if (inherits(p, "ggplot")) print(p)
+  grDevices::dev.off()
+  ok <- TRUE
+  list(
+    tv_mcp_text(sprintf("Saved the plot of %s as tidyvisor-output/%s.png in the data folder.", result_id, result_id)),
+    ellmer::content_image_file(file, resize = "none")
+  )
+}
+
+# ---- Tool definitions ---------------------------------------------------------
+
+tv_mcp_tools <- function() {
+  t <- ellmer::type_string
+  n <- function(desc) ellmer::type_number(desc, required = FALSE)
+  tool <- function(fun, name, description, arguments = list()) {
+    ellmer::tool(
+      tv_mcp_safely(fun),
+      name = name, description = description, arguments = arguments,
+      annotations = ellmer::tool_annotations(read_only_hint = name != "plot_result", open_world_hint = FALSE)
+    )
+  }
+  list(
+    tool(tv_mcp_list_advisors, "list_advisors",
+      "List tidyvisor's statistical advisors: which R packages are installed and the questions each answers. Call this first to see what analyses are available."
+    ),
+    tool(tv_mcp_load_data, "load_data",
+      "Load a CSV, TSV or Excel file from the user's tidyvisor data folder. Returns a data id and the column names, types and missing values (not the data). Give only the file name, not a path.",
+      list(file = t("File name inside the data folder, such as \"plots.csv\"."))
+    ),
+    tool(tv_mcp_advise, "advise",
+      "Recommend the analysis for a loaded data set: what the data show, which method and test, which plots, and the R code. Call this before any analysis tool, and tell the user the reasons it gives.",
+      list(
+        data_id = t("Id returned by load_data."),
+        question = t("A question from list_advisors (such as \"explore\", \"epidemic\", \"compare\", \"regression\"), or \"auto\".", required = FALSE),
+        columns = t("Column roles as a JSON object, such as {\"abundance\": \"count\"} or {\"response\": \"height\", \"group\": \"habitat\"} or {\"date\": \"week\", \"cases\": \"n\"}.", required = FALSE)
+      )
+    ),
+    tool(tv_mcp_interpret, "interpret",
+      "Explain a stored result in plain sentences: what the numbers show, the tests, how to read the figure and what to report.",
+      list(result_id = t("Id returned by an analysis tool, such as \"result1\"."))
+    ),
+    tool(tv_mcp_power, "power_analysis",
+      "Sample size for a study before data are collected (tidyvisor::tv_power). Needs no data. Give the design and the smallest effect worth detecting.",
+      list(
+        design = ellmer::type_enum(c("two_groups", "paired", "groups", "proportions", "counts", "regression", "correlation", "sites"), "The study design."),
+        delta = n("two_groups, paired, sites: difference in means worth detecting."),
+        sd = n("two_groups, paired, groups, sites: standard deviation, same units as delta."),
+        means = ellmer::type_array(ellmer::type_number(), "groups: expected means of three or more groups.", required = FALSE),
+        p1 = n("proportions: expected proportion in group 1."),
+        p2 = n("proportions: expected proportion in group 2."),
+        mean1 = n("counts: expected mean count in the reference group."),
+        ratio = n("counts: rate ratio worth detecting."),
+        theta = n("counts: negative binomial size (smaller is more overdispersed); omit for Poisson."),
+        r2 = n("regression: partial R squared of the predictors tested."),
+        predictors = n("regression: total number of predictors."),
+        r = n("correlation: correlation worth detecting."),
+        icc = n("sites: intra-class correlation, the share of variance between sites."),
+        per_site = n("sites: samples per site."),
+        power = n("Target power, default 0.8."),
+        alpha = n("Significance level, default 0.05.")
+      )
+    ),
+    tool(tv_mcp_diversity, "diversity",
+      "Hill numbers per site (species richness q = 0, exponential Shannon q = 1, inverse Simpson q = 2) with tidydiversity::div_hill(), for long-format community data with one row per site and species.",
+      list(
+        data_id = t("Id returned by load_data."),
+        site = t("Column of site names. Default \"site\".", required = FALSE),
+        species = t("Column of species names. Default \"species\".", required = FALSE),
+        abundance = t("Column of counts; omit for presence-only data.", required = FALSE),
+        q = ellmer::type_array(ellmer::type_number(), "Orders of q. Default [0, 1, 2].", required = FALSE)
+      )
+    ),
+    tool(tv_mcp_ordination, "ordination",
+      "Ordination of community composition with tidydiversity::ord_fit(). Use the method and transform that advise recommended. Returns the variation explained and a result id for interpret and plot_result.",
+      list(
+        data_id = t("Id returned by load_data."),
+        site = t("Column of site names. Default \"site\".", required = FALSE),
+        species = t("Column of species names. Default \"species\".", required = FALSE),
+        abundance = t("Column of counts; omit for presence-only data.", required = FALSE),
+        method = ellmer::type_enum(c("pca", "ca", "dca", "pcoa", "nmds"), "Ordination method. Default \"pca\".", required = FALSE),
+        transform = t("Transformation of the counts, such as \"hellinger\". Omit for none.", required = FALSE)
+      )
+    ),
+    tool(tv_mcp_epidemic_growth, "epidemic_growth",
+      "Exponential growth rate and doubling time of case counts over time with tidymapr::epi_growth_rate(). Returns aggregates only.",
+      list(
+        data_id = t("Id returned by load_data."),
+        date = t("Column of dates (YYYY-MM-DD)."),
+        cases = t("Column of case counts per date; omit if each row is one case.", required = FALSE),
+        unit = ellmer::type_enum(c("day", "week"), "Time step of the rate. Default \"day\".", required = FALSE)
+      )
+    ),
+    tool(tv_mcp_plot_result, "plot_result",
+      "Draw a stored result (an ordination, Hill numbers or a growth curve). Saves a PNG file in the data folder's tidyvisor-output folder and returns the picture.",
+      list(result_id = t("Id returned by an analysis tool."))
+    )
+  )
+}
+
+# nolint end

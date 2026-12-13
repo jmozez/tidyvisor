@@ -171,6 +171,9 @@ reference:
     contents:
       - advisors
       - register_advisor
+  - title: AI assistants (experimental)
+    contents:
+      - tv_mcp_server
 
 articles:
   - title: Get started
