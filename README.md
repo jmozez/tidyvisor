@@ -13,6 +13,7 @@
 [![Diversity with tidydiversity](https://img.shields.io/badge/diversity%20with-tidydiversity-1A9E93)](https://tidydiversity.in4metrix.dev)
 [![Maps with tidymapr](https://img.shields.io/badge/maps%20with-tidymapr-11376B)](https://tidymapr.in4metrix.dev)
 [![Epidemiology with tidyepidemio](https://img.shields.io/badge/epidemiology%20with-tidyepidemio-1B3F73)](https://tidyepidemio.in4metrix.dev)
+[![DOI](https://zenodo.org/badge/DOI/10.5281/zenodo.25144886.svg)](https://doi.org/10.5281/zenodo.25144886)
 <!-- badges: end -->
 
 **tidyvisor** is a chief statistician for R. It advises at every stage
