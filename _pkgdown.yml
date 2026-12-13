@@ -45,7 +45,7 @@ repo:
 navbar:
   bg: dark
   structure:
-    left: [intro, install, userguide, tutorials, reference, news, ecosystem, search, github]
+    left: [intro, install, userguide, tutorials, claude, reference, news, ecosystem, search, github]
     right: []
   components:
     install:
@@ -125,6 +125,11 @@ navbar:
           href: articles/tutorial-experiment.html
         - text: Comparing treatments with counts
           href: articles/tutorial-counts.html
+    claude:
+      text: Use with Claude
+      icon: fa-robot
+      aria-label: Using tidyvisor from Claude Desktop and Claude Code (experimental)
+      href: articles/claude.html
     news:
       text: News
       href: news/index.html
@@ -197,6 +202,9 @@ articles:
       - articles/tutorials
       - articles/tutorial-experiment
       - articles/tutorial-counts
+  - title: AI assistants (experimental)
+    contents:
+      - articles/claude
 
 footer:
   structure:

@@ -22,8 +22,12 @@
   site variable such as elevation as contours (`surface`) and sets how many
   species are labelled, all through `tidydiversity::ord_fit()` and its
   `autoplot()`. Labels are kept apart when ggrepel is installed, and the
-  tools pass R's warnings, such as an NMDS stress near zero, back with
-  their results.
+  tools pass warnings from R, such as an NMDS stress near zero, back
+  with their results.
+* New article, "Using tidyvisor from Claude (experimental)", in the website
+  menu: what the tools do, what stays on your computer, the packages to
+  install, the Claude Desktop setup on Windows and macOS, and a worked
+  example with the PNG frogs.
 
 # tidyvisor 0.2.0
 

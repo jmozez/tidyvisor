@@ -1,0 +1,190 @@
+---
+title: "Using tidyvisor from Claude (experimental)"
+---
+
+```{r, include = FALSE}
+knitr::opts_chunk$set(collapse = TRUE, comment = "#>")
+has_ord <- rlang::is_installed(c("tidydiversity", "vegan", "ggplot2"))
+```
+
+**Experimental.** `tv_mcp_server()` and its tools may change before they
+are part of a release.
+
+`tv_mcp_server()` lets an AI assistant such as Claude Desktop or Claude
+Code use tidyvisor on your own computer. It runs a local
+[Model Context Protocol](https://modelcontextprotocol.io) (MCP) server:
+the assistant starts it, calls its tools, and reads what they return. R
+does all the statistics, with the same functions you call yourself; the
+assistant chooses the tool and explains the answer.
+
+## What it can do
+
+| Tool | What it does |
+|---|---|
+| `list_advisors` | The advisors, whether each package is installed, and the questions each answers |
+| `load_data` | Reads a CSV, TSV or Excel file from your data folder and returns its columns, types and missing values |
+| `advise` | Recommends the analysis, with the reasons and the R code |
+| `interpret` | Explains a result in plain sentences |
+| `power_analysis` | Sample size with `tv_power()`; needs no data |
+| `diversity` | Hill numbers with `tidydiversity::div_hill()` |
+| `ordination` | PCA, CA, DCA, PCoA or NMDS with `tidydiversity::ord_fit()`, with a distance such as Bray-Curtis for PCoA and NMDS |
+| `epidemic_growth` | Growth rate and doubling time with `tidymapr::epi_growth_rate()` |
+| `plot_result` | Draws a result, saves it as a PNG file and shows the picture in the chat; ordinations get site labels and, if you ask, a site variable such as elevation as contours |
+
+Every analysis returns the R code that reproduces it.
+
+## What stays on your computer
+
+Everything a tool returns is sent to the AI provider, so the tools are
+built to return summaries:
+
+- The server reads files only from the one folder you give it. Any other
+  path is refused, including `..` and links that point outside.
+- `load_data` returns the column names, types and counts of missing
+  values, never the values.
+- Tables are cut to 50 rows, and numbers are rounded.
+- Plots are saved in a `tidyvisor-output` folder inside your data folder.
+- No tool runs R code sent by the assistant, and mcptools' own tools for
+  reaching your R sessions are switched off.
+
+## 1. Install the packages
+
+Run this once in R or RStudio. It installs everything the nine tools need:
+the server (mcptools, ellmer, jsonlite), the companion packages that do
+the analyses (tidydiversity, tidymapr), vegan for ordinations, ggplot2 and
+ggrepel for plots, and readxl for Excel files.
+
+```r
+install.packages(
+  c("tidyvisor", "mcptools", "ellmer", "jsonlite", "tidydiversity", "tidymapr",
+    "vegan", "ggplot2", "ggrepel", "readxl"),
+  repos = c("https://jmozez.r-universe.dev", "https://cloud.r-project.org")
+)
+```
+
+If a package is missing later, the tool that needs it says which one and
+gives the `install.packages()` line. Install it and ask again; Claude does
+not need to restart.
+
+## 2. Make a data folder
+
+Claude can read files from this folder only. This makes one in your home
+folder and puts two example files in it, the PNG frog counts and a short
+series of weekly cases:
+
+```r
+d <- file.path(Sys.getenv(if (.Platform$OS.type == "windows") "USERPROFILE" else "HOME"), "tidyvisor-data")
+dir.create(d, showWarnings = FALSE)
+write.csv(tidydiversity::png_frogs, file.path(d, "frogs.csv"), row.names = FALSE)
+write.csv(data.frame(
+  week = format(seq(as.Date("2024-01-01"), by = "week", length.out = 12)),
+  n = c(2, 3, 5, 4, 9, 12, 15, 24, 30, 41, 60, 77)
+), file.path(d, "cases.csv"), row.names = FALSE)
+```
+
+## 3. Add tidyvisor to Claude
+
+### Claude Desktop
+
+Still in R, this prints the text to add, with the full path to `Rscript`
+on your computer and your data folder:
+
+```r
+rscript <- file.path(R.home("bin"), if (.Platform$OS.type == "windows") "Rscript.exe" else "Rscript")
+cat(jsonlite::toJSON(list(mcpServers = list(tidyvisor = list(
+  command = normalizePath(rscript),
+  args = c("-e", sprintf("tidyvisor::tv_mcp_server(dir = '%s')", normalizePath(d, "/")))
+))), auto_unbox = TRUE, pretty = TRUE))
+```
+
+On Windows it looks like this:
+
+```json
+{
+  "mcpServers": {
+    "tidyvisor": {
+      "command": "C:\\Program Files\\R\\R-4.6.2\\bin\\Rscript.exe",
+      "args": ["-e", "tidyvisor::tv_mcp_server(dir = 'C:/Users/you/tidyvisor-data')"]
+    }
+  }
+}
+```
+
+Claude Desktop keeps its settings in `claude_desktop_config.json`:
+
+- **Windows:** `%APPDATA%\Claude\claude_desktop_config.json`. Paste
+  `%APPDATA%\Claude` into the address bar of File Explorer, or into the Run
+  box (Windows key + R), and open the file in Notepad.
+- **macOS:** `~/Library/Application Support/Claude/claude_desktop_config.json`.
+
+Some versions of Claude Desktop open this file from Settings, then
+Developer, then Edit Config. If your Settings have no Developer page, open
+the file directly as above.
+
+If the file is empty or new, paste the printed text as it is. If it
+already holds other settings, keep them, and add `"mcpServers"` as one
+more key at the top level, after a comma:
+
+```json
+{
+  "the settings already there": "stay as they are",
+  "mcpServers": {
+    "tidyvisor": {
+      "command": "C:\\Program Files\\R\\R-4.6.2\\bin\\Rscript.exe",
+      "args": ["-e", "tidyvisor::tv_mcp_server(dir = 'C:/Users/you/tidyvisor-data')"]
+    }
+  }
+}
+```
+
+If the file already has an `"mcpServers"` section, add only the
+`"tidyvisor": { ... }` part inside it. Save the file, then quit Claude
+Desktop fully (on Windows, right-click its icon by the clock and choose
+Quit) and open it again. tidyvisor appears among the tools of a new chat.
+
+If it doesn't start, Claude Desktop's log for it is
+`mcp-server-tidyvisor.log`, in `%APPDATA%\Claude\logs` on Windows or
+`~/Library/Logs/Claude` on macOS. The server writes the packages it is
+missing there when it starts.
+
+### Claude Code
+
+One command adds it for every project:
+
+```sh
+claude mcp add -s user tidyvisor -- Rscript -e "tidyvisor::tv_mcp_server(dir = '~/tidyvisor-data')"
+```
+
+## A worked example: the PNG frogs
+
+In a new Claude Desktop chat, ask:
+
+> Load `frogs.csv` with tidyvisor, ask it how to analyse the frog counts,
+> run the ordination it recommends, interpret it and show me the plot.
+
+Claude calls `load_data`, then `advise`. The advisor for community data,
+which tidydiversity gives tidyvisor, measures the length of the main gradient with a
+detrended correspondence analysis: 11.6 SD, far above 4 SD, so species
+rise and fall along the gradient and a unimodal method suits the data. It
+recommends correspondence analysis (CA), or NMDS on Bray-Curtis
+dissimilarities. Claude runs `ordination` with `method = "ca"`, then
+`interpret`, then `plot_result`, and the plot appears in the chat.
+
+The same analysis in R, with the plot that `plot_result` draws when you
+ask for elevation as contours:
+
+```{r frogs, eval = has_ord, fig.width = 7, fig.height = 5}
+ord <- tidydiversity::ord_fit(
+  tidydiversity::png_frogs,
+  site = site, species = species, abundance = abundance, method = "ca"
+)
+ord
+ggplot2::autoplot(ord, site_labels = TRUE, surface = elevation)
+```
+
+The first two axes hold about 20% of the variation each, and the 8 sites
+share few species: the two highest sites stand apart with species found
+almost nowhere else. The elevation contours show that the first axis
+follows elevation. With 8 sites this is a description of the data, not a
+test; Claude can run NMDS on Bray-Curtis (`distance = "bray"`) to check
+that the groups hold up.
