@@ -186,6 +186,84 @@ test_that("epidemic_growth returns the rate and doubling time", {
   expect_match(tool_text(grow(data_id = "data1", date = "n", cases = "n")), "must hold dates")
 })
 
+test_that("epidemic_growth fits a window and warns when the counts rise and fall", {
+  skip_if_not_installed("tidymapr")
+  dir <- mcp_folder()
+  # a rise to a peak on 27 January, then a fall (the 1978 boarding school)
+  flu <- data.frame(
+    date = format(seq(as.Date("1978-01-22"), by = "day", length.out = 14)),
+    in_bed = c(3, 8, 26, 76, 225, 298, 258, 233, 189, 128, 68, 29, 14, 4)
+  )
+  utils::write.csv(flu, file.path(dir, "flu.csv"), row.names = FALSE)
+  tv_mcp_load_data("flu.csv")
+  grow <- tv_mcp_safely(tv_mcp_epidemic_growth)
+
+  whole <- tool_text(grow(data_id = "data1", date = "date", cases = "in_bed"))
+  expect_match(whole, "peak in the day starting 1978-01-27", fixed = TRUE)
+  expect_match(whole, "window_start = \"1978-01-22\" and window_end = \"1978-01-26\"", fixed = TRUE)
+
+  rise <- tool_text(grow(
+    data_id = "data1", date = "date", cases = "in_bed",
+    window_start = "1978-01-22", window_end = "1978-01-26"
+  ))
+  expect_no_match(rise, "Caution")
+  expect_match(rise, "growth_rate +1\\.09")
+  expect_match(rise, "window = as.Date(c(\"1978-01-22\", \"1978-01-26\"))", fixed = TRUE)
+  expect_equal(
+    tv_mcp_get("result2", "results")$value$estimates$estimate,
+    tidymapr::epi_growth_rate(
+      transform(flu, date = as.Date(date)), date = date, cases = in_bed,
+      window = as.Date(c("1978-01-22", "1978-01-26"))
+    )$estimates$estimate
+  )
+
+  expect_match(
+    tool_text(grow(
+      data_id = "data1", date = "date", cases = "in_bed", window_start = "22/01/1978"
+    )),
+    "must be a date written as YYYY-MM-DD"
+  )
+  expect_match(
+    tool_text(grow(data_id = "data1", date = "date", cases = "in_bed", generation_mean = 2)),
+    "Give both"
+  )
+  # a series still rising has no caution
+  tv_mcp_load_data("cases.csv")
+  still_rising <- grow(data_id = "data2", date = "week", cases = "n", unit = "week")
+  expect_no_match(tool_text(still_rising), "Caution")
+})
+
+test_that("interpret repeats the warnings given when the result was made", {
+  skip_if_not_installed("tidydiversity")
+  skip_if_not_installed("vegan")
+  mcp_folder()
+  tv_mcp_load_data("frogs.csv")
+  tv_mcp_safely(tv_mcp_ordination)(data_id = "data1", abundance = "abundance", method = "nmds")
+  int <- tool_text(tv_mcp_safely(tv_mcp_interpret)(result_id = "result1"))
+  expect_match(int, "^Caution: R gave these warnings")
+  expect_match(int, "* stress is (nearly) zero", fixed = TRUE)
+
+  tv_mcp_safely(tv_mcp_ordination)(data_id = "data1", abundance = "abundance", method = "ca")
+  expect_no_match(tool_text(tv_mcp_safely(tv_mcp_interpret)(result_id = "result2")), "Caution")
+})
+
+test_that("interpretations keep their code as blocks of code", {
+  x <- list(sections = list(
+    Overview = "Sites (circles) close together are similar.",
+    Paper = c(
+      "Figure:", "ord_plot <- ggplot2::autoplot(ord)\nord_plot", "ggplot2::ggsave(\"f.pdf\")",
+      "Methods: the software."
+    )
+  ))
+  out <- tv_mcp_interpretation_text(x)
+  expect_identical(out[out == "```r"], "```r")
+  code <- c("ord_plot <- ggplot2::autoplot(ord)", "ord_plot", "ggplot2::ggsave(\"f.pdf\")")
+  expect_true(all(code %in% out))
+  expect_true("- Sites (circles) close together are similar." %in% out)
+  expect_true("- Methods: the software." %in% out)
+  expect_identical(tv_mcp_interpretation_text("plain"), tv_text("plain"))
+})
+
 test_that("tables are cut to max_rows and rounded", {
   tv_mcp_setup(tempdir(), max_rows = 5)
   x <- data.frame(a = seq_len(12) / 3)

@@ -56,6 +56,14 @@ test_that("power analysis gives sizes and sensitivity", {
   p <- tv_power("two_groups", delta = 5, sd = 8)
   expect_equal(p$n, ceiling(power.t.test(delta = 5, sd = 8, power = 0.8)$n))
   expect_true(any(p$checks$check == "If the effect is half as large"))
+  expect_true(any(p$checks$check == "For 90% power"))
+  # asked for 90% already, the check gives 80% instead of repeating itself
+  p90 <- tv_power("two_groups", delta = 5, sd = 8, power = 0.9)
+  expect_false(any(p90$checks$check == "For 90% power"))
+  expect_equal(
+    p90$checks$value[p90$checks$check == "For 80% power"],
+    paste(p$n, "samples per group")
+  )
   s <- tv_power("sites", delta = 5, sd = 8, icc = 0.2, per_site = 5)
   expect_gt(s$n * 5, p$n)
   expect_match(s$advice$recommendation[2], "more sites")

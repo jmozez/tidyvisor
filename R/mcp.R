@@ -53,7 +53,7 @@
 #' | `power_analysis` | Sample size or power with [tv_power()]; needs no data |
 #' | `diversity` | Hill numbers with `tidydiversity::div_hill()` |
 #' | `ordination` | An ordination with `tidydiversity::ord_fit()` |
-#' | `epidemic_growth` | Growth rate and doubling time with `tidymapr::epi_growth_rate()` |
+#' | `epidemic_growth` | Growth rate, doubling time and R over the growth phase with `tidymapr::epi_growth_rate()` |
 #' | `plot_result` | Draws a stored result, saves it as a PNG file and returns the picture |
 #'
 #' @section What reaches the assistant:
@@ -317,6 +317,7 @@ tv_mcp_safely <- function(fun) {
     res <- NULL
     err <- NULL
     warn <- character()
+    n_before <- length(tv_mcp$results)
     utils::capture.output(
       res <- tryCatch(
         withCallingHandlers(do.call(FUN, args), warning = function(w) {
@@ -332,9 +333,21 @@ tv_mcp_safely <- function(fun) {
     if (!is.null(err)) {
       return(ellmer::ContentToolResult(error = err))
     }
+    tv_mcp_keep_warnings(n_before, unique(warn))
     tv_mcp_add_warnings(res, unique(warn))
   }, list(FUN = fun))
   wrapped
+}
+
+# Warnings given while a result was made are kept with it, so that interpret
+# repeats them: an explanation read later must not lose them.
+tv_mcp_keep_warnings <- function(n_before, warn) {
+  n_now <- length(tv_mcp$results)
+  if (!length(warn) || n_now <= n_before) {
+    return(invisible())
+  }
+  for (i in seq(n_before + 1, n_now)) tv_mcp$results[[i]]$warnings <- warn
+  invisible()
 }
 
 # Warnings from R go back to the assistant with the result, because some
@@ -438,7 +451,47 @@ tv_mcp_interpret <- function(result_id) {
   if (inherits(res$value, c("td_ordination", "td_prc", "td_varpart"))) {
     tv_mcp_need("vegan", "to interpret an ordination")
   }
-  tv_mcp_text(tv_text(interpret(res$value)))
+  tv_mcp_text(
+    if (length(res$warnings)) {
+      c(
+        "Caution: R gave these warnings when this result was made, and they may change how it should be read; tell the user:",
+        paste("*", res$warnings), ""
+      )
+    },
+    tv_mcp_interpretation_text(interpret(res$value))
+  )
+}
+
+# An interpretation as text for the assistant. The companions' print
+# methods show each line as a bullet, which runs the lines of a block of
+# code together, so lines of code are set as code here.
+tv_mcp_interpretation_text <- function(x) {
+  if (!is.list(x) || !is.list(x$sections) || !length(x$sections)) {
+    return(tv_text(x))
+  }
+  out <- "What the results show"
+  for (nm in names(x$sections)) {
+    out <- c(out, "", paste("##", nm))
+    lines <- x$sections[[nm]]
+    code <- vapply(lines, tv_mcp_is_code, TRUE)
+    for (i in seq_along(lines)) {
+      if (!code[i]) {
+        out <- c(out, paste("-", lines[i]))
+        next
+      }
+      # consecutive lines of code share one block
+      if (i == 1 || !code[i - 1]) out <- c(out, "```r")
+      out <- c(out, strsplit(lines[i], "\n", fixed = TRUE)[[1]])
+      if (i == length(lines) || !code[i + 1]) out <- c(out, "```")
+    }
+  }
+  out
+}
+
+# A line of R code among the sentences, such as the code for a figure
+tv_mcp_is_code <- function(line) {
+  grepl("\n", line, fixed = TRUE) ||
+    grepl("^[A-Za-z.][A-Za-z0-9._]*(::[A-Za-z.][A-Za-z0-9._]*)?(\\s*<-|\\()", line)
 }
 
 tv_mcp_power <- function(design, delta = NULL, sd = NULL, means = NULL, p1 = NULL, p2 = NULL,
@@ -524,30 +577,88 @@ tv_mcp_ordination <- function(data_id, site = "site", species = "species", abund
   )
 }
 
-tv_mcp_epidemic_growth <- function(data_id, date, cases = NULL, unit = "day") {
+tv_mcp_epidemic_growth <- function(data_id, date, cases = NULL, unit = "day", window_start = NULL,
+                                   window_end = NULL, family = "poisson", generation_mean = NULL,
+                                   generation_sd = NULL) {
   tv_mcp_need("tidymapr", "for the epidemic_growth tool")
   x <- tv_mcp_get(data_id)$value
   tv_mcp_check_columns(x, list(date, cases))
   if (!inherits(x[[date]], "Date")) {
     cli::cli_abort("Column {.val {date}} must hold dates written as YYYY-MM-DD.")
   }
+  if (xor(is.null(generation_mean), is.null(generation_sd))) {
+    cli::cli_abort("Give both {.arg generation_mean} and {.arg generation_sd} to estimate R, or neither.")
+  }
+  as_day <- function(v, arg) {
+    d <- as.Date(v, format = "%Y-%m-%d")
+    if (is.na(d)) cli::cli_abort("{.arg {arg}} must be a date written as YYYY-MM-DD, not {.val {v}}.")
+    d
+  }
+  dates <- x[[date]][!is.na(x[[date]])]
+  window <- NULL
+  if (!is.null(window_start) || !is.null(window_end)) {
+    window <- c(
+      if (is.null(window_start)) min(dates) else as_day(window_start, "window_start"),
+      if (is.null(window_end)) max(dates) else as_day(window_end, "window_end")
+    )
+    if (window[1] >= window[2]) cli::cli_abort("{.arg window_start} must come before {.arg window_end}.")
+  }
   cs <- if (is.null(cases)) NULL else rlang::sym(cases)
-  res <- rlang::inject(tidymapr::epi_growth_rate(
-    x, date = !!rlang::sym(date), cases = !!cs, unit = !!unit
-  ))
+  args <- list(date = rlang::sym(date), cases = cs, unit = unit, family = family)
+  if (!is.null(window)) args$window <- window
+  if (!is.null(generation_mean)) {
+    args$generation_mean <- generation_mean
+    args$generation_sd <- generation_sd
+  }
+  res <- rlang::inject(tidymapr::epi_growth_rate(x, !!!args))
   id <- tv_mcp_store(res, "results", list(data_id = data_id))
   call <- sprintf(
-    "g <- tidymapr::epi_growth_rate(data, date = %s%s, unit = \"%s\")",
-    date, if (is.null(cases)) "" else paste0(", cases = ", cases), unit
+    "g <- tidymapr::epi_growth_rate(data, date = %s%s%s, unit = \"%s\"%s%s)",
+    date, if (is.null(cases)) "" else paste0(", cases = ", cases),
+    if (is.null(window)) "" else sprintf(", window = as.Date(c(\"%s\", \"%s\"))", window[1], window[2]),
+    unit, if (family == "poisson") "" else sprintf(", family = \"%s\"", family),
+    if (is.null(generation_mean)) "" else sprintf(", generation_mean = %s, generation_sd = %s", format(generation_mean), format(generation_sd))
   )
   tv_mcp_text(
     sprintf("Growth rate stored as %s. Call interpret with this id to explain it.", id),
     "Only totals per time step are used; no individual records are returned.",
+    tv_mcp_growth_shape(x, date, cases, unit, window),
     "",
     tv_mcp_table(res$estimates),
     "",
     tv_mcp_code(data_id, call)
   )
+}
+
+# Where the counts peak, so the assistant can fit the growth phase only: a
+# single exponential over a rise and a fall gives a rate near zero.
+tv_mcp_growth_shape <- function(x, date, cases, unit, window) {
+  d <- x[[date]]
+  n <- if (is.null(cases)) rep(1, length(d)) else x[[cases]]
+  ok <- !is.na(d) & !is.na(n)
+  d <- d[ok]
+  n <- n[ok]
+  step <- if (unit == "week") 7 else 1
+  t0 <- min(d)
+  k <- floor(as.numeric(d - t0) / step)
+  tot <- vapply(seq(0, max(k)), function(i) sum(n[k == i]), 0)
+  starts <- t0 + seq(0, max(k)) * step
+  peak <- which.max(tot)
+  first <- starts[1]
+  last <- starts[length(starts)]
+  txt <- sprintf(
+    "The counts run from %s to %s in %d %ss and peak in the %s starting %s (step %d).",
+    first, last, length(tot), unit, unit, starts[peak], peak
+  )
+  inside <- is.null(window) || (starts[peak] > window[1] && starts[peak] < window[2])
+  if (peak > 2 && peak < length(tot) && inside) {
+    txt <- c(txt, sprintf(paste(
+      "Caution: the fitted period includes both the rise and the fall, so this rate mixes growth and decline.",
+      "For the growth rate, call epidemic_growth again with window_start = \"%s\" and window_end = \"%s\"",
+      "(the rise up to the %s before the peak), or a window the user chooses."
+    ), first, starts[peak - 1], unit))
+  }
+  txt
 }
 
 tv_mcp_plot_result <- function(result_id, site_labels = TRUE, surface = NULL, species = NULL) {
@@ -693,12 +804,17 @@ tv_mcp_tools <- function() {
       )
     ),
     tool(tv_mcp_epidemic_growth, "epidemic_growth",
-      "Exponential growth rate and doubling time of case counts over time with tidymapr::epi_growth_rate(). Returns aggregates only.",
+      "Exponential growth rate and doubling time of case counts over time with tidymapr::epi_growth_rate(). Fit the growth phase only: the result says when the counts peak, and if the fitted period includes the fall it says which window to use instead. Use the family that advise recommended. Returns aggregates only.",
       list(
         data_id = t("Id returned by load_data."),
         date = t("Column of dates (YYYY-MM-DD)."),
         cases = t("Column of case counts per date; omit if each row is one case.", required = FALSE),
-        unit = ellmer::type_enum(c("day", "week"), "Time step of the rate. Default \"day\".", required = FALSE)
+        unit = ellmer::type_enum(c("day", "week"), "Time step of the rate. Default \"day\".", required = FALSE),
+        window_start = t("First date of the growth phase to fit (YYYY-MM-DD). Default the first date.", required = FALSE),
+        window_end = t("Last date of the growth phase to fit (YYYY-MM-DD). Default the last date.", required = FALSE),
+        family = ellmer::type_enum(c("poisson", "negbin"), "Count model: \"negbin\" (negative binomial) for overdispersed counts. Default \"poisson\".", required = FALSE),
+        generation_mean = n("Mean generation (serial) interval, in units of unit, to estimate the reproduction number R. Give with generation_sd."),
+        generation_sd = n("Standard deviation of the generation interval, in units of unit.")
       )
     ),
     tool(tv_mcp_plot_result, "plot_result",

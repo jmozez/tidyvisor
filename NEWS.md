@@ -24,6 +24,18 @@
   `autoplot()`. Labels are kept apart when ggrepel is installed, and the
   tools pass warnings from R, such as an NMDS stress near zero, back
   with their results.
+* MCP `epidemic_growth` takes the window of the growth phase
+  (`window_start`, `window_end`), the count model (`family`, Poisson or
+  negative binomial) and the generation interval for the reproduction
+  number. It says when the counts peak, and when the fitted period
+  includes the fall after the peak it says which window to use, because a
+  single rate over a rise and a fall comes out near zero. This was found
+  by a test of 12 realistic questions put to the server.
+* MCP `interpret` repeats the warnings that R gave when the result was
+  made, such as an NMDS stress near zero, and sets the code in an
+  explanation (for the figure) as blocks of code instead of bullets.
+* In `tv_power()`, the sensitivity check gives the size for 80% power when
+  90% was asked for, instead of repeating the answer.
 * New `tv_mcp_config()` prints the setting that starts the server in Claude
   Desktop, Claude Code, VS Code, Grok Build (formerly Cursor), Gemini CLI
   or Posit Assistant, for this computer, and says where it goes on

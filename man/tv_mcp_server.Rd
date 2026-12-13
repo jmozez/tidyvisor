@@ -66,7 +66,7 @@ also lists missing packages in the assistant's log when it starts.
    \code{power_analysis} \tab Sample size or power with \code{\link[=tv_power]{tv_power()}}; needs no data \cr
    \code{diversity} \tab Hill numbers with \code{tidydiversity::div_hill()} \cr
    \code{ordination} \tab An ordination with \code{tidydiversity::ord_fit()} \cr
-   \code{epidemic_growth} \tab Growth rate and doubling time with \code{tidymapr::epi_growth_rate()} \cr
+   \code{epidemic_growth} \tab Growth rate, doubling time and R over the growth phase with \code{tidymapr::epi_growth_rate()} \cr
    \code{plot_result} \tab Draws a stored result, saves it as a PNG file and returns the picture \cr
 }
 }
