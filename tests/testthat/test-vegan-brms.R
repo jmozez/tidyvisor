@@ -72,6 +72,28 @@ test_that("the gradient-length rule follows CANOCO: longest DCA axis, 3 and 4 SD
   expect_match(tidyvisor:::tv_gradient_rule(4.01), "above 4 SD.*unimodal")
 })
 
+test_that("tidydiversity measures the gradient length, with the same result", {
+  skip_if_not_installed("vegan")
+  skip_if_not_installed("tidydiversity")
+  data("dune", package = "vegan")
+  data("varespec", package = "vegan")
+  set.seed(1)
+  pa <- (matrix(stats::rpois(200, 0.7), 20) > 0) * 1
+  for (comm in list(as.matrix(dune), as.matrix(varespec), pa)) {
+    td <- tidyvisor:::tv_gradient_length_td(comm)
+    expect_type(td, "double")
+    expect_identical(td, tidyvisor:::tv_gradient_length_vegan(comm))
+    expect_identical(tidyvisor:::tv_gradient_length(comm), td)
+  }
+
+  # without tidydiversity, vegan's DCA is called directly
+  local_mocked_bindings(tv_gradient_length_td = function(comm) NULL)
+  expect_identical(
+    tidyvisor:::tv_gradient_length(as.matrix(dune)),
+    tidyvisor:::tv_gradient_length_vegan(as.matrix(dune))
+  )
+})
+
 test_that("vegan advice covers designs, groups, space and traits", {
   skip_if_not_installed("vegan")
   data("dune", "dune.env", package = "vegan")

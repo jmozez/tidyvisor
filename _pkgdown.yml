@@ -45,7 +45,7 @@ repo:
 navbar:
   bg: dark
   structure:
-    left: [intro, install, userguide, tutorials, reference, news, ecosystem, search, github]
+    left: [intro, install, userguide, tutorials, claude, reference, news, ecosystem, search, github]
     right: []
   components:
     install:
@@ -125,6 +125,11 @@ navbar:
           href: articles/tutorial-experiment.html
         - text: Comparing treatments with counts
           href: articles/tutorial-counts.html
+    claude:
+      text: Use with AI
+      icon: fa-robot
+      aria-label: Using tidyvisor from Claude and other AI assistants (experimental)
+      href: articles/claude.html
     news:
       text: News
       href: news/index.html
@@ -174,6 +179,7 @@ reference:
   - title: AI assistants (experimental)
     contents:
       - tv_mcp_server
+      - tv_mcp_config
 
 articles:
   - title: Get started
@@ -197,6 +203,9 @@ articles:
       - articles/tutorials
       - articles/tutorial-experiment
       - articles/tutorial-counts
+  - title: AI assistants (experimental)
+    contents:
+      - articles/claude
 
 footer:
   structure:

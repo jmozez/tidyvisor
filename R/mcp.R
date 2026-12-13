@@ -17,8 +17,31 @@
 #' claude mcp add -s user tidyvisor -- Rscript -e "tidyvisor::tv_mcp_server(dir = '~/tidyvisor-data')"
 #' ```
 #'
-#' In Claude Desktop, add the same command to `claude_desktop_config.json`
-#' (see the README of the pull request or the vignette for the exact text).
+#' In Claude Desktop, VS Code, Grok Build (formerly Cursor), Gemini CLI or
+#' Posit Assistant, [tv_mcp_config()] prints the setting to add for this
+#' computer and says where it goes.
+#'
+#' @section Packages the tools need:
+#' The server itself needs mcptools and ellmer. The analysis tools need the
+#' companion packages and a few others, all suggested rather than imported,
+#' so install them once:
+#'
+#' ```r
+#' install.packages(
+#'   c("mcptools", "ellmer", "jsonlite", "tidydiversity", "tidymapr",
+#'     "vegan", "ggplot2", "ggrepel", "readxl"),
+#'   repos = c("https://jmozez.r-universe.dev", "https://cloud.r-project.org")
+#' )
+#' ```
+#'
+#' tidydiversity does the diversity and ordination tools and needs vegan for
+#' ordinations and for its advice on community data; tidymapr does
+#' `epidemic_growth`; ggplot2 draws `plot_result` and ggrepel keeps its
+#' labels apart; readxl reads Excel files.
+#' When a tool needs a package that is missing, it says which one and gives
+#' the `install.packages()` line, so the assistant can pass it on; after
+#' installing, the tool works without restarting the assistant. The server
+#' also lists missing packages in the assistant's log when it starts.
 #'
 #' @section Tools:
 #' | Tool | What it does |
@@ -59,7 +82,79 @@
 tv_mcp_server <- function(dir = getwd(), max_rows = 50) {
   rlang::check_installed(c("mcptools", "ellmer"), reason = "to run tidyvisor as an MCP server.")
   tv_mcp_setup(dir = dir, max_rows = max_rows)
+  missing <- tv_mcp_packages[!vapply(tv_mcp_packages, tv_mcp_is_installed, TRUE)]
+  if (length(missing)) {
+    # stderr goes to the assistant's log, never into the protocol on stdout
+    message(
+      "tidyvisor MCP server: some tools need packages that are not installed: ",
+      paste(missing, collapse = ", "), ". Install them with:\n", tv_mcp_install_line(missing)
+    )
+  }
   mcptools::mcp_server(tools = tv_mcp_tools(), session_tools = FALSE)
+}
+
+# ---- Packages the tools need ----------------------------------------------------
+
+# Every package that one of the tools needs beyond tidyvisor's own imports:
+# the companions that do the analyses, vegan for ordinations and their advice,
+# ggplot2 for plots, ggrepel to keep plot labels apart, and readxl for Excel
+# files.
+tv_mcp_packages <- c("tidydiversity", "tidymapr", "vegan", "ggplot2", "ggrepel", "readxl")
+
+# Packages an advisor needs besides its own package
+tv_mcp_advisor_needs <- list(tidydiversity = "vegan")
+
+# Companions come from r-universe, everything else from CRAN
+tv_mcp_universe <- c(
+  "tidydiversity", "tidymapr", "tidyepidemio", "tidymetr", "tidyinvadr",
+  "tidybiotek", "tidysoilr", "tidypopr"
+)
+
+tv_mcp_is_installed <- function(pkg) rlang::is_installed(pkg)
+
+tv_mcp_install_line <- function(pkgs) {
+  q <- paste0("\"", pkgs, "\"", collapse = ", ")
+  if (length(pkgs) > 1) q <- paste0("c(", q, ")")
+  if (any(pkgs %in% tv_mcp_universe)) {
+    sprintf("install.packages(%s, repos = c(\"https://jmozez.r-universe.dev\", \"https://cloud.r-project.org\"))", q)
+  } else {
+    sprintf("install.packages(%s)", q)
+  }
+}
+
+tv_mcp_missing_text <- function(pkgs, purpose = NULL) {
+  pkgs <- unique(pkgs)
+  paste0(
+    if (length(pkgs) > 1) "The R packages " else "The R package ",
+    paste(pkgs, collapse = " and "),
+    if (length(pkgs) > 1) " are" else " is", " needed",
+    if (!is.null(purpose)) paste0(" ", purpose),
+    ", and ", if (length(pkgs) > 1) "they are" else "it is", " not installed on this computer. ",
+    "Ask the user to run this line in R, then call the tool again ",
+    "(Claude does not need to restart):\n", tv_mcp_install_line(pkgs)
+  )
+}
+
+# Stop with the install line when any of `pkgs` is missing
+tv_mcp_need <- function(pkgs, purpose = NULL) {
+  pkgs <- unlist(pkgs)
+  missing <- pkgs[!vapply(pkgs, tv_mcp_is_installed, TRUE)]
+  if (length(missing)) {
+    rlang::abort(tv_mcp_missing_text(missing, purpose), class = "tv_mcp_missing_package")
+  }
+  invisible(TRUE)
+}
+
+# The text of an error for the assistant. A package that a companion asks
+# for deep inside an analysis gets the same message, with the install line.
+tv_mcp_error_text <- function(e) {
+  if (inherits(e, "rlib_error_package_not_found") && length(e$pkg)) {
+    return(tv_mcp_missing_text(e$pkg))
+  }
+  if (inherits(e, "packageNotFoundError") && length(e$package)) {
+    return(tv_mcp_missing_text(e$package))
+  }
+  cli::ansi_strip(conditionMessage(e))
 }
 
 # State of the server: the data folder, and the data and results kept in
@@ -128,7 +223,7 @@ tv_mcp_read <- function(path) {
     txt = utils::read.delim(path, check.names = FALSE, stringsAsFactors = FALSE),
     xlsx = ,
     xls = {
-      rlang::check_installed("readxl", reason = "to read Excel files.")
+      tv_mcp_need("readxl", "to read Excel files")
       as.data.frame(readxl::read_excel(path))
     }
   )
@@ -221,18 +316,43 @@ tv_mcp_safely <- function(fun) {
     args <- args[!vapply(args, is.null, TRUE)]
     res <- NULL
     err <- NULL
+    warn <- character()
     utils::capture.output(
-      res <- tryCatch(do.call(FUN, args), error = function(e) {
-        err <<- cli::ansi_strip(conditionMessage(e))
-        NULL
-      })
+      res <- tryCatch(
+        withCallingHandlers(do.call(FUN, args), warning = function(w) {
+          warn <<- c(warn, cli::ansi_strip(conditionMessage(w)))
+          invokeRestart("muffleWarning")
+        }),
+        error = function(e) {
+          err <<- tv_mcp_error_text(e)
+          NULL
+        }
+      )
     )
     if (!is.null(err)) {
       return(ellmer::ContentToolResult(error = err))
     }
-    res
+    tv_mcp_add_warnings(res, unique(warn))
   }, list(FUN = fun))
   wrapped
+}
+
+# Warnings from R go back to the assistant with the result, because some
+# (an NMDS stress of zero, a model that did not converge) change how the
+# result should be read.
+tv_mcp_add_warnings <- function(res, warn) {
+  if (!length(warn)) {
+    return(res)
+  }
+  txt <- paste(c("", "Warnings from R:", paste("*", warn)), collapse = "\n")
+  if (is.character(res)) {
+    paste0(res, txt)
+  } else if (is.list(res) && length(res) && is.character(res[[1]])) {
+    res[[1]] <- paste0(res[[1]], txt)
+    res
+  } else {
+    res
+  }
 }
 
 # ---- The tools ------------------------------------------------------------------
@@ -240,10 +360,21 @@ tv_mcp_safely <- function(fun) {
 tv_mcp_list_advisors <- function() {
   a <- advisors()
   a <- a[order(!a$installed, a$package), ]
+  status <- vapply(seq_len(nrow(a)), function(i) {
+    if (!a$installed[i]) {
+      return(paste0("not installed; install with ", tv_mcp_install_line(a$package[i])))
+    }
+    extra <- tv_mcp_advisor_needs[[a$package[i]]]
+    missing <- extra[!vapply(extra, tv_mcp_is_installed, TRUE)]
+    if (length(missing)) {
+      paste0("installed, but also needs ", paste(missing, collapse = ", "), ": ", tv_mcp_install_line(missing))
+    } else {
+      "installed"
+    }
+  }, "")
   lines <- sprintf(
     "* %s (%s): %s. Questions: %s",
-    a$package, ifelse(a$installed, "installed", "not installed"), a$title,
-    vapply(a$questions, paste, "", collapse = ", ")
+    a$package, status, a$title, vapply(a$questions, paste, "", collapse = ", ")
   )
   tv_mcp_text(
     sprintf("%d advisors, %d installed. Use a question with the advise tool, or question = \"auto\".", nrow(a), sum(a$installed)),
@@ -277,12 +408,36 @@ tv_mcp_advise <- function(data_id, question = "auto", columns = "{}") {
   }
   roles <- lapply(roles, as.character)
   tv_mcp_check_columns(x, roles)
+  tv_mcp_advise_needs(x, question, names(roles))
   adv <- do.call(advise, c(list(x, question = question), roles))
   tv_mcp_text(tv_text(adv))
 }
 
+# Check, before advising, that the advisor that will answer has the packages
+# it needs, the same way advise() chooses it.
+tv_mcp_advise_needs <- function(x, question = "auto", roles = character()) {
+  if (!identical(question, "auto")) {
+    # a question answered by an advisor whose package is not installed
+    owner <- Filter(function(r) question %in% r$questions, tv_env$advisors)
+    if (length(owner) && !length(Filter(function(r) question %in% r$questions, tv_registry()))) {
+      tv_mcp_need(owner[[1]]$package, sprintf("to answer the question \"%s\"", question))
+    }
+    hit <- Filter(function(r) question %in% r$questions, tv_registry())
+  } else {
+    hit <- Filter(function(r) isTRUE(r$claims(x, roles)), tv_registry())
+    if (length(hit) != 1) hit <- list()
+  }
+  if (length(hit)) {
+    tv_mcp_need(tv_mcp_advisor_needs[[hit[[1]]$package]], sprintf("for %s's advice", hit[[1]]$package))
+  }
+  invisible(TRUE)
+}
+
 tv_mcp_interpret <- function(result_id) {
   res <- tv_mcp_get(result_id, "results")
+  if (inherits(res$value, c("td_ordination", "td_prc", "td_varpart"))) {
+    tv_mcp_need("vegan", "to interpret an ordination")
+  }
   tv_mcp_text(tv_text(interpret(res$value)))
 }
 
@@ -297,7 +452,7 @@ tv_mcp_power <- function(design, delta = NULL, sd = NULL, means = NULL, p1 = NUL
 
 tv_mcp_diversity <- function(data_id, site = "site", species = "species", abundance = NULL,
                              q = c(0, 1, 2)) {
-  rlang::check_installed("tidydiversity", reason = "for the diversity tool.")
+  tv_mcp_need("tidydiversity", "for the diversity tool")
   x <- tv_mcp_get(data_id)$value
   tv_mcp_check_columns(x, list(site, species, abundance))
   ab <- if (is.null(abundance)) NULL else rlang::sym(abundance)
@@ -319,35 +474,58 @@ tv_mcp_diversity <- function(data_id, site = "site", species = "species", abunda
   )
 }
 
+# Dissimilarities that vegan::vegdist() offers and suit community data
+tv_mcp_distances <- c(
+  "bray", "jaccard", "kulczynski", "horn", "morisita", "gower", "altGower",
+  "euclidean", "manhattan", "chord", "hellinger", "chisq"
+)
+
 tv_mcp_ordination <- function(data_id, site = "site", species = "species", abundance = NULL,
-                              method = "pca", transform = NULL) {
-  rlang::check_installed(c("tidydiversity", "vegan"), reason = "for the ordination tool.")
+                              method = "pca", transform = NULL, distance = NULL, seed = NULL) {
+  tv_mcp_need(c("tidydiversity", "vegan"), "for the ordination tool")
   x <- tv_mcp_get(data_id)$value
   tv_mcp_check_columns(x, list(site, species, abundance))
+  uses_distance <- method %in% c("pcoa", "nmds")
+  if (!is.null(distance) && !distance %in% tv_mcp_distances) {
+    cli::cli_abort("{.arg distance} must be one of {.val {tv_mcp_distances}}.")
+  }
+  note <- NULL
+  if (!is.null(distance) && !uses_distance) {
+    note <- sprintf("Note: a distance applies to PCoA and NMDS only, so \"%s\" was not used by %s.", distance, toupper(method))
+    distance <- NULL
+  }
+  if (method == "nmds" && is.null(seed)) seed <- 1
   ab <- if (is.null(abundance)) NULL else rlang::sym(abundance)
-  res <- rlang::inject(tidydiversity::ord_fit(
-    x, site = !!rlang::sym(site), species = !!rlang::sym(species), abundance = !!ab,
-    method = !!method, transform = !!transform
-  ))
+  args <- list(
+    site = rlang::sym(site), species = rlang::sym(species), abundance = ab,
+    method = method, transform = transform
+  )
+  if (!is.null(distance)) args$distance <- distance
+  if (!is.null(seed)) args$seed <- seed
+  res <- rlang::inject(tidydiversity::ord_fit(x, !!!args))
   id <- tv_mcp_store(res, "results", list(data_id = data_id))
   call <- sprintf(
-    "ord <- tidydiversity::ord_fit(data, site = %s, species = %s%s, method = \"%s\"%s)",
+    "ord <- tidydiversity::ord_fit(data, site = %s, species = %s%s, method = \"%s\"%s%s%s)",
     site, species, if (is.null(abundance)) "" else paste0(", abundance = ", abundance),
-    method, if (is.null(transform)) "" else sprintf(", transform = \"%s\"", transform)
+    method, if (is.null(transform)) "" else sprintf(", transform = \"%s\"", transform),
+    if (is.null(distance)) "" else sprintf(", distance = \"%s\"", distance),
+    if (is.null(seed)) "" else sprintf(", seed = %s", format(seed))
   )
   tv_mcp_text(
     sprintf("Ordination stored as %s. Call interpret with this id to explain it, or plot_result to draw it.", id),
+    note,
     "",
     tv_text(res),
     "",
-    tv_mcp_table(res$axes),
+    # NMDS axes have no eigenvalues, so there is no table to show
+    if (!is.null(res$axes) && !all(is.na(res$axes$explained))) tv_mcp_table(res$axes),
     "",
     tv_mcp_code(data_id, call)
   )
 }
 
 tv_mcp_epidemic_growth <- function(data_id, date, cases = NULL, unit = "day") {
-  rlang::check_installed("tidymapr", reason = "for the epidemic_growth tool.")
+  tv_mcp_need("tidymapr", "for the epidemic_growth tool")
   x <- tv_mcp_get(data_id)$value
   tv_mcp_check_columns(x, list(date, cases))
   if (!inherits(x[[date]], "Date")) {
@@ -372,24 +550,68 @@ tv_mcp_epidemic_growth <- function(data_id, date, cases = NULL, unit = "day") {
   )
 }
 
-tv_mcp_plot_result <- function(result_id) {
-  rlang::check_installed("ggplot2", reason = "to draw results.")
+tv_mcp_plot_result <- function(result_id, site_labels = TRUE, surface = NULL, species = NULL) {
+  tv_mcp_need("ggplot2", "to draw results")
   res <- tv_mcp_get(result_id, "results")$value
+  is_ord <- inherits(res, "td_ordination")
+  if (!is_ord && !is.null(surface)) {
+    cli::cli_abort("{.arg surface} can be drawn on an ordination only.")
+  }
+  notes <- NULL
+  if (is_ord) {
+    site_vars <- setdiff(names(res$sites), c("site", grep("^axis", names(res$sites), value = TRUE)))
+    if (!is.null(surface) && !surface %in% site_vars) {
+      cli::cli_abort(c(
+        "{.val {surface}} is not a site variable of this ordination.",
+        i = if (length(site_vars)) "Site variables: {.val {site_vars}}." else "This ordination has no site variables."
+      ))
+    }
+    if (!tv_mcp_is_installed("ggrepel")) {
+      notes <- paste(
+        "Labels may overlap: install ggrepel in R to place them apart, then draw the plot again:",
+        tv_mcp_install_line("ggrepel")
+      )
+    }
+  }
   out <- file.path(tv_mcp$dir, "tidyvisor-output")
   dir.create(out, showWarnings = FALSE)
-  file <- file.path(out, paste0(result_id, ".png"))
+  name <- paste0(result_id, ".png")
+  k <- 1
+  while (file.exists(file.path(out, name))) {
+    k <- k + 1
+    name <- sprintf("%s-%d.png", result_id, k)
+  }
+  file <- file.path(out, name)
   has_autoplot <- any(vapply(class(res), function(cl) {
     !is.null(utils::getS3method("autoplot", cl, optional = TRUE, envir = asNamespace("ggplot2")))
   }, TRUE))
+  code <- NULL
   grDevices::png(file, width = 7, height = 5, units = "in", res = 100)
   ok <- FALSE
   on.exit(if (!ok) grDevices::dev.off(), add = TRUE)
-  p <- if (has_autoplot) ggplot2::autoplot(res) else graphics::plot(res)
+  p <- if (is_ord) {
+    args <- list(site_labels = isTRUE(site_labels))
+    if (!is.null(surface)) args$surface <- rlang::sym(surface)
+    if (!is.null(species)) args$species <- as.integer(species)
+    code <- sprintf(
+      "ggplot2::autoplot(ord%s)",
+      paste0(", ", names(args), " = ", vapply(args, function(a) if (is.integer(a)) as.character(a) else paste(deparse(a), collapse = ""), ""), collapse = "")
+    )
+    rlang::inject(ggplot2::autoplot(res, !!!args))
+  } else if (has_autoplot) {
+    ggplot2::autoplot(res)
+  } else {
+    graphics::plot(res)
+  }
   if (inherits(p, "ggplot")) print(p)
   grDevices::dev.off()
   ok <- TRUE
   list(
-    tv_mcp_text(sprintf("Saved the plot of %s as tidyvisor-output/%s.png in the data folder.", result_id, result_id)),
+    tv_mcp_text(
+      sprintf("Saved the plot of %s as tidyvisor-output/%s in the data folder.", result_id, name),
+      notes,
+      if (!is.null(code)) c("R code for this plot, after the ordination:", "```r", code, "```")
+    ),
     ellmer::content_image_file(file, resize = "none")
   )
 }
@@ -465,7 +687,9 @@ tv_mcp_tools <- function() {
         species = t("Column of species names. Default \"species\".", required = FALSE),
         abundance = t("Column of counts; omit for presence-only data.", required = FALSE),
         method = ellmer::type_enum(c("pca", "ca", "dca", "pcoa", "nmds"), "Ordination method. Default \"pca\".", required = FALSE),
-        transform = t("Transformation of the counts, such as \"hellinger\". Omit for none.", required = FALSE)
+        transform = t("Transformation of the counts, such as \"hellinger\". Omit for none.", required = FALSE),
+        distance = ellmer::type_enum(tv_mcp_distances, "Dissimilarity for PCoA and NMDS, such as \"bray\" (Bray-Curtis, the default). Ignored by PCA, CA and DCA.", required = FALSE),
+        seed = ellmer::type_integer("Random seed for NMDS, so the result can be repeated. Default 1.", required = FALSE)
       )
     ),
     tool(tv_mcp_epidemic_growth, "epidemic_growth",
@@ -478,8 +702,13 @@ tv_mcp_tools <- function() {
       )
     ),
     tool(tv_mcp_plot_result, "plot_result",
-      "Draw a stored result (an ordination, Hill numbers or a growth curve). Saves a PNG file in the data folder's tidyvisor-output folder and returns the picture.",
-      list(result_id = t("Id returned by an analysis tool."))
+      "Draw a stored result (an ordination, Hill numbers or a growth curve). Saves a PNG file in the data folder's tidyvisor-output folder and returns the picture. For an ordination, sites are labelled, and a numeric site variable such as elevation can be drawn as contours.",
+      list(
+        result_id = t("Id returned by an analysis tool."),
+        site_labels = ellmer::type_boolean("Ordinations: label the sites. Default true.", required = FALSE),
+        surface = t("Ordinations: a numeric site variable, such as \"elevation\", drawn as fitted contours over the diagram.", required = FALSE),
+        species = ellmer::type_integer("Ordinations: how many species to draw and label, those best represented. Default 10.", required = FALSE)
+      )
     )
   )
 }

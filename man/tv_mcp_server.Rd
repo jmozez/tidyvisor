@@ -29,9 +29,33 @@ console. In Claude Code:
 \if{html}{\out{<div class="sourceCode sh">}}\preformatted{claude mcp add -s user tidyvisor -- Rscript -e "tidyvisor::tv_mcp_server(dir = '~/tidyvisor-data')"
 }\if{html}{\out{</div>}}
 
-In Claude Desktop, add the same command to \code{claude_desktop_config.json}
-(see the README of the pull request or the vignette for the exact text).
+In Claude Desktop, VS Code, Grok Build (formerly Cursor), Gemini CLI or
+Posit Assistant, \code{\link[=tv_mcp_config]{tv_mcp_config()}} prints the setting to add for this
+computer and says where it goes.
 }
+\section{Packages the tools need}{
+
+The server itself needs mcptools and ellmer. The analysis tools need the
+companion packages and a few others, all suggested rather than imported,
+so install them once:
+
+\if{html}{\out{<div class="sourceCode r">}}\preformatted{install.packages(
+  c("mcptools", "ellmer", "jsonlite", "tidydiversity", "tidymapr",
+    "vegan", "ggplot2", "ggrepel", "readxl"),
+  repos = c("https://jmozez.r-universe.dev", "https://cloud.r-project.org")
+)
+}\if{html}{\out{</div>}}
+
+tidydiversity does the diversity and ordination tools and needs vegan for
+ordinations and for its advice on community data; tidymapr does
+\code{epidemic_growth}; ggplot2 draws \code{plot_result} and ggrepel keeps its
+labels apart; readxl reads Excel files.
+When a tool needs a package that is missing, it says which one and gives
+the \code{install.packages()} line, so the assistant can pass it on; after
+installing, the tool works without restarting the assistant. The server
+also lists missing packages in the assistant's log when it starts.
+}
+
 \section{Tools}{
 \tabular{ll}{
    Tool \tab What it does \cr

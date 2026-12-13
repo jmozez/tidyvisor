@@ -9,6 +9,7 @@ Breusch
 BugReports
 Bürkner
 CANOCO
+ChatGPT
 CMD
 CONSORT
 CanoDraw
@@ -16,6 +17,7 @@ Canoco
 Concato
 Config
 Crowder
+DCA
 DHARMa
 DeHaven
 Delacre
@@ -35,6 +37,7 @@ Gelman
 gfortran
 ggplot
 ggplot2
+ggrepel
 Haenszel
 Harrell
 Hartig
@@ -51,6 +54,7 @@ Modeling
 Mächler
 NMDS
 Nosek
+PCoA
 ODMAP
 ORCID
 Oecologia
@@ -75,6 +79,7 @@ Schielzeth
 Schuirmann
 Smilauer
 TOST
+TSV
 TTEE
 Ter
 VanderWeele
@@ -132,6 +137,7 @@ rlang
 rmarkdown
 roxygen
 roxygen2
+stdio
 studentised
 ter
 testthat

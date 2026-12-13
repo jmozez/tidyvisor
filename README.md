@@ -531,6 +531,56 @@ tv_save(tidyvisor(InsectSprays, response = "count", group = "spray"),
         file = "advice.md", append = TRUE)
 ```
 
+## Using tidyvisor from Claude and other AI assistants (experimental)
+
+`tv_mcp_server()` lets Claude Desktop or Claude Code use tidyvisor on your
+own computer: it lists the advisors, loads a CSV or Excel file from one
+folder, gives advice, runs power analysis, Hill numbers, ordination and
+epidemic growth, interprets the results and draws them. R does the
+statistics; the tools return summaries, never the rows of your data.
+
+Install the packages the tools need once:
+
+```r
+install.packages(
+  c("mcptools", "ellmer", "jsonlite", "tidydiversity", "tidymapr",
+    "vegan", "ggplot2", "ggrepel", "readxl"),
+  repos = c("https://jmozez.r-universe.dev", "https://cloud.r-project.org")
+)
+```
+
+Then add the server to Claude. In Claude Code:
+
+```sh
+claude mcp add -s user tidyvisor -- Rscript -e "tidyvisor::tv_mcp_server(dir = '~/tidyvisor-data')"
+```
+
+For Claude Desktop, VS Code, Grok Build (formerly Cursor), Gemini CLI or
+Posit Assistant, `tv_mcp_config()` prints the setting for your computer
+and says where it goes, for example `tv_mcp_config("claude_desktop")`. In
+Claude Desktop the setting goes in `claude_desktop_config.json`, with the
+full path to `Rscript` on your computer and your data folder; then quit
+and reopen Claude Desktop:
+
+```json
+{
+  "mcpServers": {
+    "tidyvisor": {
+      "command": "C:\\Program Files\\R\\R-4.5.2\\bin\\Rscript.exe",
+      "args": ["-e", "tidyvisor::tv_mcp_server(dir = 'C:/Users/you/tidyvisor-data')"]
+    }
+  }
+}
+```
+
+If a tool needs a package that is missing, it names the package and gives
+the `install.packages()` line; install it and ask again, without restarting
+Claude.
+
+The [article on using tidyvisor from AI
+assistants](https://tidyvisor.in4metrix.dev/articles/claude.html) covers
+each assistant on Windows, macOS and Linux.
+
 ## Which advisors are there?
 
 ``` r

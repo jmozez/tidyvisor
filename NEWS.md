@@ -7,6 +7,31 @@
   results and draw them. It needs the suggested packages mcptools and
   ellmer. Tools return summaries, never the rows of the data, and none of
   them runs R code sent by the assistant.
+* The MCP tools now check for the packages they need before they run. When
+  one is missing, such as vegan for advice on community data, the tool
+  names it and gives the `install.packages()` line instead of failing with
+  an R error; the server lists missing packages in the assistant's log when
+  it starts, and `list_advisors` shows them. The README now shows how to
+  install everything the tools need and how to add the server to Claude.
+* The built-in vegan advisor now asks tidydiversity for the gradient length
+  (the longest DCA axis) when tidydiversity is installed, instead of
+  calling vegan's DCA itself. The result is the same; without tidydiversity
+  it still calls vegan directly.
+* MCP `ordination` takes a `distance` (such as Bray-Curtis) and a `seed`
+  for NMDS and PCoA, and `plot_result` labels the sites, draws a numeric
+  site variable such as elevation as contours (`surface`) and sets how many
+  species are labelled, all through `tidydiversity::ord_fit()` and its
+  `autoplot()`. Labels are kept apart when ggrepel is installed, and the
+  tools pass warnings from R, such as an NMDS stress near zero, back
+  with their results.
+* New `tv_mcp_config()` prints the setting that starts the server in Claude
+  Desktop, Claude Code, VS Code, Grok Build (formerly Cursor), Gemini CLI
+  or Posit Assistant, for this computer, and says where it goes on
+  Windows, macOS or Linux.
+* New article, "Using tidyvisor from Claude and other AI assistants
+  (experimental)", in the website menu: what the tools do, what stays on
+  your computer, the packages to install, the setup for each assistant on
+  Windows, macOS and Linux, and a worked example with the PNG frogs.
 
 # tidyvisor 0.2.0
 
