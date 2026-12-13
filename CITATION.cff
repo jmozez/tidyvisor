@@ -16,6 +16,9 @@ identifiers:
     value: "10.5281/zenodo.25144886"
     description: "All versions (concept DOI)"
   - type: doi
+    value: "10.5281/zenodo.25168810"
+    description: "Version 0.3.0"
+  - type: doi
     value: "10.5281/zenodo.25144887"
     description: "Version 0.2.0"
 date-released: "2026-12-14"
