@@ -1,4 +1,4 @@
-# tidyvisor (development version)
+# tidyvisor 0.4.0
 
 * The MCP server has tools for the six other companion packages, one for
   each of their main analyses: soil texture, water retention and carbon
@@ -15,8 +15,8 @@
   return aggregates only.
 * Two more MCP tools: `meta_subgroup` pools studies within subgroups and
   tests whether they differ (tidymetr), and `qpcr_efficiency` gives primer
-  efficiency from a standard curve (tidybiotek). With the current
-  development versions of the companions, `interpret` also explains
+  efficiency from a standard curve (tidybiotek). With tidysoilr,
+  tidybiotek and tidymetr newer than 0.1.0, `interpret` also explains
   growth curves, subgroup analyses and carbon stocks, and `plot_result`
   draws carbon stocks; the tools offer this only when the installed
   companion can do it.
