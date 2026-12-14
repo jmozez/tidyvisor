@@ -71,9 +71,9 @@
 #' |---|---|
 #' | tidysoilr | `soil_texture`, `soil_water_retention`, `soil_carbon_stock` |
 #' | tidyepidemio | `epi_association`, `epi_stratified`, `diagnostic_accuracy`, `survival_curve` |
-#' | tidymetr | `meta_analysis`, `meta_regression`, `publication_bias` |
+#' | tidymetr | `meta_analysis`, `meta_regression`, `meta_subgroup`, `publication_bias` |
 #' | tidypopr | `population_growth`, `population_viability`, `hardy_weinberg`, `genetic_differentiation` |
-#' | tidybiotek | `dose_response`, `enzyme_kinetics`, `qpcr_expression`, `microbial_growth` |
+#' | tidybiotek | `dose_response`, `enzyme_kinetics`, `qpcr_efficiency`, `qpcr_expression`, `microbial_growth` |
 #' | tidyinvadr | `invasion_spread`, `lag_phase`, `establishment`, `dispersal_kernel` |
 #'
 #' Each runs one function of its package with the columns the assistant

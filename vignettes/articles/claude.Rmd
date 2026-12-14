@@ -41,13 +41,14 @@ main analyses:
 |---|---|---|
 | tidysoilr | `soil_texture` | USDA or FAO texture classes from sand, silt and clay; draws the texture triangle |
 | | `soil_water_retention` | van Genuchten water retention curves and available water |
-| | `soil_carbon_stock` | Soil organic carbon stock of each profile to a fixed depth |
+| | `soil_carbon_stock` | Soil organic carbon stock of each profile to a fixed depth; draws the stocks |
 | tidyepidemio | `epi_association` | Risk ratio or odds ratio with the 2 x 2 counts |
 | | `epi_stratified` | Mantel-Haenszel odds ratio across the strata of a confounder |
 | | `diagnostic_accuracy` | Sensitivity, specificity, predictive values and likelihood ratios |
 | | `survival_curve` | Kaplan-Meier survival by group, with the median and survival at chosen times |
 | tidymetr | `meta_analysis` | Effect sizes and a random-effects meta-analysis; draws the forest plot |
 | | `meta_regression` | Meta-regression on study-level moderators |
+| | `meta_subgroup` | Pooled effects within subgroups and the test of whether they differ |
 | | `publication_bias` | Egger's test and trim-and-fill for a stored meta-analysis |
 | tidypopr | `population_growth` | Exponential, logistic and Gompertz growth, compared by AIC |
 | | `population_viability` | Risk of falling below a quasi-extinction threshold |
@@ -55,6 +56,7 @@ main analyses:
 | | `genetic_differentiation` | Fst between populations |
 | tidybiotek | `dose_response` | Four-parameter dose-response curves with EC50 or IC50 |
 | | `enzyme_kinetics` | Michaelis-Menten Vmax and Km |
+| | `qpcr_efficiency` | Primer efficiency from a standard curve |
 | | `qpcr_expression` | Relative expression by delta-delta Ct |
 | | `microbial_growth` | Growth rate, lag and doubling time of cultures |
 | tidyinvadr | `invasion_spread` | Spread rate of an invasion from dated records |

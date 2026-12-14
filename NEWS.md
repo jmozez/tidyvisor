@@ -13,6 +13,13 @@
   reproduces the result, and works with `interpret` and `plot_result`
   where its package can explain or draw the result. The epidemiology tools
   return aggregates only.
+* Two more MCP tools: `meta_subgroup` pools studies within subgroups and
+  tests whether they differ (tidymetr), and `qpcr_efficiency` gives primer
+  efficiency from a standard curve (tidybiotek). With the current
+  development versions of the companions, `interpret` also explains
+  growth curves, subgroup analyses and carbon stocks, and `plot_result`
+  draws carbon stocks; the tools offer this only when the installed
+  companion can do it.
 * New `tv_mcp_bundle()` writes `tidyvisor.mcpb`, an MCP Bundle that
   installs the server in Claude Desktop with a double click and asks for
   the data folder, so no settings file has to be edited.

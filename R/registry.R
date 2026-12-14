@@ -219,7 +219,7 @@ tv_register_builtin <- function() {
     package = "tidysoilr",
     title = "Soil analysis: profiles, texture, carbon stocks, water retention, spectra",
     questions = c("profile", "texture", "carbon", "retention", "spectra", "quality"),
-    classes = c("soil_profile", "soil_retention"),
+    classes = c("soil_profile", "soil_retention", "soil_carbon"),
     advise = "soil_advise",
     interpret = "soil_interpret",
     claims = function(x, args) inherits(x, c("soil_profile", "soil_spectra"))

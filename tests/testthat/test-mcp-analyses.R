@@ -7,7 +7,10 @@ skip_if_not_installed("jsonlite")
 analysis_folder <- function(env = parent.frame()) {
   dir <- withr::local_tempdir(.local_envir = env)
   w <- function(x, f) utils::write.csv(x, file.path(dir, f), row.names = FALSE)
-  if (rlang::is_installed("tidysoilr")) w(tidysoilr::soil_retention_lab, "retention.csv")
+  if (rlang::is_installed("tidysoilr")) {
+    w(tidysoilr::soil_retention_lab, "retention.csv")
+    w(tidysoilr::png_profiles, "profiles.csv")
+  }
   if (rlang::is_installed("tidymetr")) {
     bcg <- tidymetr::bcg_trials
     bcg$n_vacc <- bcg$tpos + bcg$tneg
@@ -15,7 +18,15 @@ analysis_folder <- function(env = parent.frame()) {
     w(bcg, "bcg.csv")
   }
   if (rlang::is_installed("tidypopr")) w(tidypopr::grizzly, "grizzly.csv")
-  if (rlang::is_installed("tidybiotek")) w(tidybiotek::dose_response_sim, "dose.csv")
+  if (rlang::is_installed("tidybiotek")) {
+    w(tidybiotek::dose_response_sim, "dose.csv")
+    w(tidybiotek::fermentation_sim, "fermentation.csv")
+    w(data.frame(
+      gene = rep(c("gapA", "rpoD"), each = 15), copies = rep(rep(10^(6:2), each = 3), 2),
+      ct = c(15.1, 15.2, 15.0, 18.5, 18.4, 18.6, 21.8, 21.9, 21.7, 25.2, 25.1, 25.3, 28.6, 28.4, 28.7,
+             16.3, 16.2, 16.4, 19.9, 19.8, 20.0, 23.4, 23.6, 23.5, 27.1, 27.0, 27.2, 30.7, 30.5, 30.8)
+    ), "standards.csv")
+  }
   if (rlang::is_installed("tidyinvadr")) w(tidyinvadr::inv_dispersal, "dispersal.csv")
   withr::with_seed(1, {
     n <- 200
@@ -213,6 +224,73 @@ test_that("results nobody can explain or draw say so", {
   expect_match(tool_text(tv_mcp_safely(tv_mcp_plot_result)(result_id = "result1")), "no plot for this kind of result")
   tv_mcp_store(tibble::tibble(x = 1), "results", list(data_id = "data1"))
   expect_match(tool_text(tv_mcp_safely(tv_mcp_interpret)(result_id = "result2")), "No advisor explains")
+})
+
+# What the installed companion can do: the tools offer interpret and
+# plot_result only when it can
+offers <- function(out, res) {
+  can_explain <- tv_mcp_explains(res)
+  expect_identical(grepl("Call interpret with this id", out, fixed = TRUE), can_explain)
+  can_explain
+}
+
+test_that("meta_subgroup pools within subgroups as tidymetr does", {
+  skip_if_not_installed("tidymetr")
+  analysis_folder()
+  tv_mcp_load_data("bcg.csv")
+  out <- run_tool(
+    "meta_subgroup",
+    data_id = "data1", measure = "RR", event1 = "tpos", n1 = "n_vacc", event2 = "cpos", n2 = "n_ctrl", group = "alloc"
+  )
+  es <- tidymetr::meta_effect_size(tv_mcp_get("data1")$value, measure = "RR", event1 = tpos, n1 = n_vacc, event2 = cpos, n2 = n_ctrl)
+  expect_equal(tv_mcp$results$result1$value$estimate, tidymetr::meta_subgroup(es, alloc)$estimate)
+  expect_match(out, "tidymetr::meta_subgroup(group = alloc)", fixed = TRUE)
+  if (offers(out, tv_mcp$results$result1$value)) {
+    expect_match(tool_text(tv_mcp_safely(tv_mcp_interpret)(result_id = "result1")), "subgroup", ignore.case = TRUE)
+  }
+  out <- run_tool(
+    "meta_subgroup",
+    data_id = "data1", measure = "RR", event1 = "tpos", n1 = "n_vacc", event2 = "cpos", n2 = "n_ctrl", group = "alloc", tau2 = "common"
+  )
+  expect_equal(tv_mcp$results$result2$value$estimate, tidymetr::meta_subgroup(es, alloc, tau2 = "common")$estimate)
+})
+
+test_that("qPCR efficiency and growth curves match tidybiotek", {
+  skip_if_not_installed("tidybiotek")
+  analysis_folder()
+  tv_mcp_load_data("standards.csv")
+  out <- run_tool("qpcr_efficiency", data_id = "data1", ct = "ct", quantity = "copies", gene = "gene")
+  eff <- tidybiotek::bio_qpcr_efficiency(tv_mcp_get("data1")$value, ct, copies, .by = gene)
+  expect_equal(tv_mcp$results$result1$value$efficiency, eff$efficiency)
+  if (offers(out, tv_mcp$results$result1$value)) {
+    expect_match(tool_text(tv_mcp_safely(tv_mcp_interpret)(result_id = "result1")), "efficiency", ignore.case = TRUE)
+  }
+  tv_mcp_load_data("fermentation.csv")
+  out <- run_tool("microbial_growth", data_id = "data2", time = "time_h", value = "biomass_g_l", culture = "reactor")
+  fit <- tidybiotek::bio_growth_curve(tv_mcp_get("data2")$value, time_h, biomass_g_l, .by = reactor)
+  expect_equal(tv_mcp$results$result2$value$mu_max, fit$mu_max)
+  if (offers(out, tv_mcp$results$result2$value)) {
+    expect_match(tool_text(tv_mcp_safely(tv_mcp_interpret)(result_id = "result2")), "doubling", ignore.case = TRUE)
+  }
+})
+
+test_that("soil carbon stocks match tidysoilr, and are explained and drawn when it can", {
+  skip_if_not_installed("tidysoilr")
+  analysis_folder()
+  tv_mcp_load_data("profiles.csv")
+  out <- run_tool(
+    "soil_carbon_stock",
+    data_id = "data1", profile = "profile", top = "top", bottom = "bottom", oc = "oc", bulk_density = "bulk_density", coarse = "coarse_frag"
+  )
+  tot <- tidysoilr::soil_profile(tv_mcp_get("data1")$value, profile, top, bottom) |>
+    tidysoilr::soil_carbon_stock(oc, bulk_density, coarse = coarse_frag) |>
+    tidysoilr::soil_carbon_total(soc_stock)
+  expect_equal(tv_mcp$results$result1$value$soc_stock, tot$soc_stock)
+  if (offers(out, tv_mcp$results$result1$value)) {
+    skip_if_not_installed("ggplot2")
+    expect_match(tool_text(tv_mcp_safely(tv_mcp_interpret)(result_id = "result1")), "Mg C/ha")
+    expect_match(tool_text(tv_mcp_safely(tv_mcp_plot_result)(result_id = "result1")), "autoplot(res)", fixed = TRUE)
+  }
 })
 
 # nolint end
