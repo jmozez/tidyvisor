@@ -227,7 +227,7 @@ install.packages(
 ```
 
 Then add the server to Claude. For Claude Desktop, the simplest way is
-`tv_mcp_bundle()` (new in the development version): it writes the file
+`tv_mcp_bundle()` (new in tidyvisor 0.4.0): it writes the file
 `tidyvisor.mcpb`, which installs tidyvisor as an extension when you
 double-click it, and asks for your data folder.
 

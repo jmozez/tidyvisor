@@ -14,5 +14,5 @@
     {"identifier": "https://github.com/jmozez/tidymapr", "relation": "isSupplementTo", "scheme": "url"}
   ],
   "language": "eng",
-  "version": "0.3.0"
+  "version": "0.4.0"
 }

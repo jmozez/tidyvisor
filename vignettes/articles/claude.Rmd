@@ -10,7 +10,7 @@ has_ord <- rlang::is_installed(c("tidydiversity", "vegan", "ggplot2"))
 **Experimental.** `tv_mcp_server()` and its tools are new in tidyvisor
 0.3.0 and may change in later versions. The analysis tools for the six
 other companion packages and the one-click Claude Desktop extension
-(`tv_mcp_bundle()`) are new in the development version.
+(`tv_mcp_bundle()`) are new in tidyvisor 0.4.0.
 
 `tv_mcp_server()` lets an AI assistant such as Claude Desktop, Claude
 Code, VS Code, Grok Build, Gemini CLI or Posit Assistant use tidyvisor on
