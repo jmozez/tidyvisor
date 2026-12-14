@@ -49,7 +49,7 @@
 tidyvisor <- function(x, ...) {
   # some results are data frames too (an adonis2 table), so check the
   # classes the advisors interpret first
-  known <- unlist(lapply(tv_registry(), `[[`, "classes"))
+  known <- c(unlist(lapply(tv_registry(), `[[`, "classes")), names(tv_own_interpreters()))
   if (is.data.frame(x) && !inherits(x, known)) advise(x, ...) else interpret(x, ...)
 }
 
@@ -111,11 +111,14 @@ advise <- function(x, question = "auto", ...) {
 #'
 #' `interpret()` finds the advisor that knows the class of `x` and returns its
 #' interpretation: the numbers in sentences, what the tests say, and how to
-#' read the figure.
+#' read the figure. Hill numbers from `tidydiversity::div_hill()`, which
+#' tidydiversity does not explain itself, are explained by tidyvisor:
+#' richness, Shannon and Simpson diversity of each site, how the sites
+#' compare, evenness, and the cautions on sample size.
 #'
 #' @param x A fitted result, such as an ordination from
-#'   `tidydiversity::ord_fit()` or a growth rate from
-#'   `tidymapr::epi_growth_rate()`.
+#'   `tidydiversity::ord_fit()`, Hill numbers from `tidydiversity::div_hill()`
+#'   or a growth rate from `tidymapr::epi_growth_rate()`.
 #' @param ... Passed to the advisor (for example `permutations`).
 #' @return The advisor's interpretation.
 #' @export
@@ -133,6 +136,11 @@ interpret <- function(x, ...) {
   rank <- vapply(regs, function(r) suppressWarnings(min(match(r$classes, cls), na.rm = TRUE)), 0)
   hit <- regs[is.finite(rank)][order(rank[is.finite(rank)])]
   if (!length(hit)) {
+    # results whose package does not explain them yet, such as Hill numbers
+    own <- tv_own_interpreter(x)
+    if (!is.null(own)) {
+      return(own(x, ...))
+    }
     cli::cli_abort(c(
       "No advisor knows how to interpret an object of class {.cls {class(x)}}.",
       i = if (length(regs)) {
