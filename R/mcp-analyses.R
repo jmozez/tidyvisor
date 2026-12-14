@@ -114,7 +114,7 @@ tv_mcp_analyses <- function() {
     ),
     tv_mcp_spec(
       "soil_carbon_stock", "tidysoilr", "Soil organic carbon stocks to a fixed depth",
-      "Soil organic carbon stock of each profile to a fixed depth (default 0 to 30 cm, as IPCC) from horizon data: organic carbon, bulk density and coarse fragments per layer, with tidysoilr::soil_carbon_stock() and soil_carbon_total(). One row per horizon in the data. Returns the stock in Mg C per ha for each profile and how much of the depth the layers cover.",
+      "Soil organic carbon stock of each profile to a fixed depth (default 0 to 30 cm, as IPCC) from horizon data: organic carbon, bulk density and coarse fragments per layer, with tidysoilr::soil_carbon_stock() and soil_carbon_total(). One row per horizon in the data. Returns the stock in Mg C per ha for each profile and how much of the depth the layers cover. interpret explains the stocks; plot_result draws them.",
       "tidysoilr::soil_profile(data, id = {profile}, top = {top}, bottom = {bottom}) |> tidysoilr::soil_carbon_stock(oc = {oc}, bulk_density = {bulk_density}[|, coarse = {coarse}|][|, oc_units = {oc_units}|][|, coarse_units = {coarse_units}|]) |> tidysoilr::soil_carbon_total(soc_stock[|, from = {from}|][|, to = {to}|])",
       columns = list(
         profile = col("Column naming the profile (pit or core)."),
@@ -200,6 +200,18 @@ tv_mcp_analyses <- function() {
       options = list(
         measure = tv_mcp_enum(tv_mcp_meta_measures, "Effect size, as for meta_analysis.", required = TRUE),
         method = tv_mcp_enum(c("REML", "DL", "PM", "ML"), "Estimator of residual between-study variance. Default \"REML\".")
+      ),
+      show = c("table", "glance")
+    ),
+    tv_mcp_spec(
+      "meta_subgroup", "tidymetr", "Subgroup meta-analysis",
+      "Pools the studies within each level of a categorical moderator (such as region, design or species) with tidymetr::meta_subgroup() and tests whether the subgroups differ. Same effect-size columns as meta_analysis, plus the group column. By default each subgroup has its own between-study variance; tau2 = \"common\" assumes one. interpret explains the subgroups and the test; plot_result draws them.",
+      paste0(tv_mcp_meta_es, " |> tidymetr::meta_subgroup(group = {group}[|, method = {method}|][|, tau2 = {tau2}|])"),
+      columns = c(tv_mcp_meta_columns, list(group = col("Column of the subgroup each study belongs to."))),
+      options = list(
+        measure = tv_mcp_enum(tv_mcp_meta_measures, "Effect size, as for meta_analysis.", required = TRUE),
+        method = tv_mcp_enum(c("REML", "DL", "PM", "ML", "EE"), "Estimator of between-study variance. Default \"REML\"."),
+        tau2 = tv_mcp_enum(c("separate", "common"), "Between-study variance in each subgroup (\"separate\", the default) or one for all (\"common\").")
       ),
       show = c("table", "glance")
     ),
@@ -298,14 +310,23 @@ tv_mcp_analyses <- function() {
     ),
     tv_mcp_spec(
       "microbial_growth", "tidybiotek", "Microbial growth curves",
-      "Growth curve of a culture (optical density, biomass or counts over time) with tidybiotek::bio_growth_curve(): maximum specific growth rate mu_max, lag time, asymptote and doubling time, by Gompertz, logistic, Richards or Baranyi models fitted to log values. plot_result draws the fits.",
+      "Growth curve of a culture (optical density, biomass or counts over time) with tidybiotek::bio_growth_curve(): maximum specific growth rate mu_max, lag time, asymptote and doubling time, by Gompertz, logistic, Richards or Baranyi models fitted to log values. interpret explains the fits; plot_result draws them.",
       "tidybiotek::bio_growth_curve(data, time = {time}, value = {value}[|, .by = {culture}|][|, model = {model}|])",
       columns = list(
         time = col("Column of time."), value = col("Column of the measure of growth, such as OD600 or biomass."),
         culture = col("Column naming the culture or reactor, fitted separately; omit for one.", FALSE)
       ),
-      options = list(model = tv_mcp_enum(c("gompertz", "logistic", "richards", "baranyi"), "Growth model. Default \"gompertz\".")),
-      explain = FALSE
+      options = list(model = tv_mcp_enum(c("gompertz", "logistic", "richards", "baranyi"), "Growth model. Default \"gompertz\"."))
+    ),
+    tv_mcp_spec(
+      "qpcr_efficiency", "tidybiotek", "qPCR efficiency from a standard curve",
+      "Amplification efficiency of qPCR primers from a dilution series (a standard curve) with tidybiotek::bio_qpcr_efficiency(): Ct against log10 of the template amount, one curve per gene. Returns the slope, R squared, efficiency with its interval and whether it is acceptable (90% to 110%, as MIQE). Use its amplification factor as efficiency in qpcr_expression. interpret explains it.",
+      "tidybiotek::bio_qpcr_efficiency(data, ct = {ct}, quantity = {quantity}[|, .by = {gene}|])",
+      columns = list(
+        ct = col("Column of Ct (Cq) values."),
+        quantity = col("Column of the template amount in each standard (copies, ng or the dilution), positive."),
+        gene = col("Column naming the gene or primer pair, one curve each; omit for one.", FALSE)
+      )
     ),
 
     # ---- tidyinvadr ----
@@ -568,7 +589,7 @@ tv_mcp_run_analysis <- function(spec, args) {
   a$.input <- input
   a$.env <- env
   body <- if (!is.null(spec$summary)) spec$summary(res, a) else tv_mcp_show(res, spec$show, spec$table_rows)
-  can_interpret <- spec$explain %||% tv_mcp_can_interpret(res)
+  can_interpret <- spec$explain %||% tv_mcp_explains(res)
   tv_mcp_text(
     sprintf(
       "%s stored as %s.%s",
@@ -628,6 +649,17 @@ tv_mcp_tidy <- function(x) {
 tv_mcp_can_interpret <- function(x) {
   cls <- class(x)
   any(vapply(tv_registry(), function(r) any(r$classes %in% cls), TRUE))
+}
+
+# Whether interpret() works on this result with the installed companion:
+# an older companion may register the class but not yet explain every kind
+# of result in it (such as growth curves before tidybiotek 0.1.0.9000).
+tv_mcp_explains <- function(x) {
+  tv_mcp_can_interpret(x) &&
+    tryCatch({
+      suppressMessages(suppressWarnings(interpret(x)))
+      TRUE
+    }, error = function(e) FALSE)
 }
 
 tv_mcp_has_autoplot <- function(x) {

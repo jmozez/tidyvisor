@@ -84,9 +84,9 @@ adding an entry:\tabular{ll}{
    Package \tab Tools \cr
    tidysoilr \tab \code{soil_texture}, \code{soil_water_retention}, \code{soil_carbon_stock} \cr
    tidyepidemio \tab \code{epi_association}, \code{epi_stratified}, \code{diagnostic_accuracy}, \code{survival_curve} \cr
-   tidymetr \tab \code{meta_analysis}, \code{meta_regression}, \code{publication_bias} \cr
+   tidymetr \tab \code{meta_analysis}, \code{meta_regression}, \code{meta_subgroup}, \code{publication_bias} \cr
    tidypopr \tab \code{population_growth}, \code{population_viability}, \code{hardy_weinberg}, \code{genetic_differentiation} \cr
-   tidybiotek \tab \code{dose_response}, \code{enzyme_kinetics}, \code{qpcr_expression}, \code{microbial_growth} \cr
+   tidybiotek \tab \code{dose_response}, \code{enzyme_kinetics}, \code{qpcr_efficiency}, \code{qpcr_expression}, \code{microbial_growth} \cr
    tidyinvadr \tab \code{invasion_spread}, \code{lag_phase}, \code{establishment}, \code{dispersal_kernel} \cr
 }
 
