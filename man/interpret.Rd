@@ -8,8 +8,8 @@ interpret(x, ...)
 }
 \arguments{
 \item{x}{A fitted result, such as an ordination from
-\code{tidydiversity::ord_fit()} or a growth rate from
-\code{tidymapr::epi_growth_rate()}.}
+\code{tidydiversity::ord_fit()}, Hill numbers from \code{tidydiversity::div_hill()}
+or a growth rate from \code{tidymapr::epi_growth_rate()}.}
 
 \item{...}{Passed to the advisor (for example \code{permutations}).}
 }
@@ -19,7 +19,10 @@ The advisor's interpretation.
 \description{
 \code{interpret()} finds the advisor that knows the class of \code{x} and returns its
 interpretation: the numbers in sentences, what the tests say, and how to
-read the figure.
+read the figure. Hill numbers from \code{tidydiversity::div_hill()}, which
+tidydiversity does not explain itself, are explained by tidyvisor:
+richness, Shannon and Simpson diversity of each site, how the sites
+compare, evenness, and the cautions on sample size.
 }
 \examples{
 \dontshow{if (rlang::is_installed("tidymapr")) withAutoprint(\{ # examplesIf}

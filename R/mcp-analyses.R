@@ -648,7 +648,8 @@ tv_mcp_tidy <- function(x) {
 
 tv_mcp_can_interpret <- function(x) {
   cls <- class(x)
-  any(vapply(tv_registry(), function(r) any(r$classes %in% cls), TRUE))
+  any(vapply(tv_registry(), function(r) any(r$classes %in% cls), TRUE)) ||
+    !is.null(tv_own_interpreter(x))
 }
 
 # Whether interpret() works on this result with the installed companion:

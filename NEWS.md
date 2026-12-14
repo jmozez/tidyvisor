@@ -1,3 +1,16 @@
+# tidyvisor (development version)
+
+* `interpret()` and the MCP `interpret` tool now explain Hill numbers from
+  `tidydiversity::div_hill()` and the MCP `diversity` tool, which until now
+  they refused: richness, Shannon and inverse Simpson diversity of each
+  site, the highest and lowest sites at each order and whether their
+  ranking changes with q, evenness, and the cautions on unequal sample
+  sizes, with the code for coverage-based comparison and asymptotic
+  estimates and a sentence for the paper. tidydiversity does not explain
+  these results itself, so tidyvisor does; an advisor that a package
+  registers for them takes precedence. `tidyvisor()` on Hill numbers now
+  interprets them instead of advising on them as data.
+
 # tidyvisor 0.4.0
 
 * The MCP server has tools for the six other companion packages, one for

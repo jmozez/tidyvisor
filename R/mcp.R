@@ -550,6 +550,8 @@ tv_mcp_diversity <- function(data_id, site = "site", species = "species", abunda
   res <- rlang::inject(tidydiversity::div_hill(
     x, site = !!rlang::sym(site), species = !!rlang::sym(species), abundance = !!ab, q = !!q
   ))
+  # kept for interpret, which gives code for the next steps on these columns
+  attr(res, "tv_columns") <- list(site = site, species = species, abundance = abundance)
   id <- tv_mcp_store(res, "results", list(data_id = data_id))
   call <- sprintf(
     "tidydiversity::div_hill(data, site = %s, species = %s%s, q = c(%s))",
@@ -557,7 +559,7 @@ tv_mcp_diversity <- function(data_id, site = "site", species = "species", abunda
     paste(q, collapse = ", ")
   )
   tv_mcp_text(
-    sprintf("Hill numbers stored as %s (diversity of order q: q = 0 richness, q = 1 exponential Shannon, q = 2 inverse Simpson).", id),
+    sprintf("Hill numbers stored as %s (diversity of order q: q = 0 richness, q = 1 exponential Shannon, q = 2 inverse Simpson). Call interpret with this id to explain them, or plot_result to draw them.", id),
     "",
     tv_mcp_table(res),
     "",
@@ -832,7 +834,7 @@ tv_mcp_tools <- function() {
       )
     ),
     tool(tv_mcp_diversity, "diversity",
-      "Hill numbers per site (species richness q = 0, exponential Shannon q = 1, inverse Simpson q = 2) with tidydiversity::div_hill(), for long-format community data with one row per site and species.",
+      "Hill numbers per site (species richness q = 0, exponential Shannon q = 1, inverse Simpson q = 2) with tidydiversity::div_hill(), for long-format community data with one row per site and species. Returns a result id for interpret and plot_result.",
       list(
         data_id = t("Id returned by load_data."),
         site = t("Column of site names. Default \"site\".", required = FALSE),

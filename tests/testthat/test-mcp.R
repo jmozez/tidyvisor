@@ -153,6 +153,19 @@ test_that("diversity, ordination, interpret and plot_result work on community da
     fixed = TRUE
   )
   expect_match(div, "read.csv(\"frogs.csv\")", fixed = TRUE)
+  expect_match(div, "Call interpret with this id")
+
+  # interpret explains Hill numbers, with code for the next steps on the
+  # columns the diversity tool was given
+  hint <- tool_text(tv_mcp_safely(tv_mcp_interpret)(result_id = "result1"))
+  expect_match(hint, "## Comparing the sites", fixed = TRUE)
+  expect_match(hint, "Richness: highest at MW1700, with 18; lowest at MW3700, with 2", fixed = TRUE)
+  expect_match(
+    hint,
+    "tidydiversity::div_standardise(data, site = site, species = species, abundance = abundance)",
+    fixed = TRUE
+  )
+  expect_match(hint, "```r", fixed = TRUE)
 
   ord <- tool_text(tv_mcp_safely(tv_mcp_ordination)(
     data_id = "data1", abundance = "abundance", transform = "hellinger"
