@@ -29,9 +29,11 @@ console. In Claude Code:
 \if{html}{\out{<div class="sourceCode sh">}}\preformatted{claude mcp add -s user tidyvisor -- Rscript -e "tidyvisor::tv_mcp_server(dir = '~/tidyvisor-data')"
 }\if{html}{\out{</div>}}
 
-In Claude Desktop, VS Code, Grok Build (formerly Cursor), Gemini CLI or
-Posit Assistant, \code{\link[=tv_mcp_config]{tv_mcp_config()}} prints the setting to add for this
-computer and says where it goes.
+In Claude Desktop, \code{\link[=tv_mcp_bundle]{tv_mcp_bundle()}} writes a file that installs the
+server as an extension with a double click. In VS Code, Grok Build
+(formerly Cursor), Gemini CLI or Posit Assistant (or Claude Desktop by
+hand), \code{\link[=tv_mcp_config]{tv_mcp_config()}} prints the setting to add for this computer and
+says where it goes.
 }
 \section{Packages the tools need}{
 
@@ -50,6 +52,11 @@ tidydiversity does the diversity and ordination tools and needs vegan for
 ordinations and for its advice on community data; tidymapr does
 \code{epidemic_growth}; ggplot2 draws \code{plot_result} and ggrepel keeps its
 labels apart; readxl reads Excel files.
+The analysis tools of the other companions need their packages: install
+those you use from the same repositories, such as \code{"tidysoilr"},
+\code{"tidyepidemio"}, \code{"tidymetr"}, \code{"tidypopr"}, \code{"tidybiotek"} or
+\code{"tidyinvadr"}.
+
 When a tool needs a package that is missing, it says which one and gives
 the \code{install.packages()} line, so the assistant can pass it on; after
 installing, the tool works without restarting the assistant. The server
@@ -69,6 +76,24 @@ also lists missing packages in the assistant's log when it starts.
    \code{epidemic_growth} \tab Growth rate, doubling time and R over the growth phase with \code{tidymapr::epi_growth_rate()} \cr
    \code{plot_result} \tab Draws a stored result, saves it as a PNG file and returns the picture \cr
 }
+
+
+The other companions add one tool for each of their main analyses, all
+defined in one table inside tidyvisor, so that adding a function is
+adding an entry:\tabular{ll}{
+   Package \tab Tools \cr
+   tidysoilr \tab \code{soil_texture}, \code{soil_water_retention}, \code{soil_carbon_stock} \cr
+   tidyepidemio \tab \code{epi_association}, \code{epi_stratified}, \code{diagnostic_accuracy}, \code{survival_curve} \cr
+   tidymetr \tab \code{meta_analysis}, \code{meta_regression}, \code{publication_bias} \cr
+   tidypopr \tab \code{population_growth}, \code{population_viability}, \code{hardy_weinberg}, \code{genetic_differentiation} \cr
+   tidybiotek \tab \code{dose_response}, \code{enzyme_kinetics}, \code{qpcr_expression}, \code{microbial_growth} \cr
+   tidyinvadr \tab \code{invasion_spread}, \code{lag_phase}, \code{establishment}, \code{dispersal_kernel} \cr
+}
+
+
+Each runs one function of its package with the columns the assistant
+names, after checking that they are columns of the data, and returns
+the result with the R code that reproduces it.
 }
 
 \section{What reaches the assistant}{
@@ -79,9 +104,13 @@ summaries, never the rows of your data:
 \item Files are read only from \code{dir}; any other path is refused.
 \item \code{load_data} returns the column names, types and counts of missing
 values, not the values.
+\item The epidemiology tools return estimates and counts per group, never a
+person's record.
 \item Tables are cut to \code{max_rows} rows and numbers are rounded.
 \item Plots are saved in the folder \code{tidyvisor-output} inside \code{dir}.
-\item No tool runs R code sent by the assistant, and mcptools' own tools for
+\item No tool runs R code sent by the assistant: column names are checked
+against the data and values against their type before the call is
+made, and mcptools' own tools for
 reaching your R sessions are switched off.
 }
 }

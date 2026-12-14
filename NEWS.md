@@ -1,3 +1,25 @@
+# tidyvisor (development version)
+
+* The MCP server has tools for the six other companion packages, one for
+  each of their main analyses: soil texture, water retention and carbon
+  stocks (tidysoilr); risk and odds ratios, Mantel-Haenszel, diagnostic
+  accuracy and Kaplan-Meier survival (tidyepidemio); meta-analysis,
+  meta-regression and publication bias (tidymetr); population growth,
+  viability, Hardy-Weinberg and Fst (tidypopr); dose-response, enzyme
+  kinetics, qPCR and microbial growth (tidybiotek); and spread rate, lag
+  phase, establishment and dispersal kernels (tidyinvadr). They are
+  defined in one table, so that adding a function is adding an entry. Each
+  checks its columns and values before the call, returns the R code that
+  reproduces the result, and works with `interpret` and `plot_result`
+  where its package can explain or draw the result. The epidemiology tools
+  return aggregates only.
+* New `tv_mcp_bundle()` writes `tidyvisor.mcpb`, an MCP Bundle that
+  installs the server in Claude Desktop with a double click and asks for
+  the data folder, so no settings file has to be edited.
+* MCP `plot_result` now says when a result has no plot, instead of
+  drawing an R base graph, and `interpret` says when no advisor explains a
+  result. Tables are printed wide enough to keep each row on one line.
+
 # tidyvisor 0.3.0
 
 * New, experimental `tv_mcp_server()` runs tidyvisor as a local MCP server,

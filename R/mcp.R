@@ -17,9 +17,11 @@
 #' claude mcp add -s user tidyvisor -- Rscript -e "tidyvisor::tv_mcp_server(dir = '~/tidyvisor-data')"
 #' ```
 #'
-#' In Claude Desktop, VS Code, Grok Build (formerly Cursor), Gemini CLI or
-#' Posit Assistant, [tv_mcp_config()] prints the setting to add for this
-#' computer and says where it goes.
+#' In Claude Desktop, [tv_mcp_bundle()] writes a file that installs the
+#' server as an extension with a double click. In VS Code, Grok Build
+#' (formerly Cursor), Gemini CLI or Posit Assistant (or Claude Desktop by
+#' hand), [tv_mcp_config()] prints the setting to add for this computer and
+#' says where it goes.
 #'
 #' @section Packages the tools need:
 #' The server itself needs mcptools and ellmer. The analysis tools need the
@@ -38,6 +40,11 @@
 #' ordinations and for its advice on community data; tidymapr does
 #' `epidemic_growth`; ggplot2 draws `plot_result` and ggrepel keeps its
 #' labels apart; readxl reads Excel files.
+#' The analysis tools of the other companions need their packages: install
+#' those you use from the same repositories, such as `"tidysoilr"`,
+#' `"tidyepidemio"`, `"tidymetr"`, `"tidypopr"`, `"tidybiotek"` or
+#' `"tidyinvadr"`.
+#'
 #' When a tool needs a package that is missing, it says which one and gives
 #' the `install.packages()` line, so the assistant can pass it on; after
 #' installing, the tool works without restarting the assistant. The server
@@ -56,6 +63,23 @@
 #' | `epidemic_growth` | Growth rate, doubling time and R over the growth phase with `tidymapr::epi_growth_rate()` |
 #' | `plot_result` | Draws a stored result, saves it as a PNG file and returns the picture |
 #'
+#' The other companions add one tool for each of their main analyses, all
+#' defined in one table inside tidyvisor, so that adding a function is
+#' adding an entry:
+#'
+#' | Package | Tools |
+#' |---|---|
+#' | tidysoilr | `soil_texture`, `soil_water_retention`, `soil_carbon_stock` |
+#' | tidyepidemio | `epi_association`, `epi_stratified`, `diagnostic_accuracy`, `survival_curve` |
+#' | tidymetr | `meta_analysis`, `meta_regression`, `publication_bias` |
+#' | tidypopr | `population_growth`, `population_viability`, `hardy_weinberg`, `genetic_differentiation` |
+#' | tidybiotek | `dose_response`, `enzyme_kinetics`, `qpcr_expression`, `microbial_growth` |
+#' | tidyinvadr | `invasion_spread`, `lag_phase`, `establishment`, `dispersal_kernel` |
+#'
+#' Each runs one function of its package with the columns the assistant
+#' names, after checking that they are columns of the data, and returns
+#' the result with the R code that reproduces it.
+#'
 #' @section What reaches the assistant:
 #' Everything a tool returns is sent to the AI provider, so the tools return
 #' summaries, never the rows of your data:
@@ -63,9 +87,13 @@
 #' * Files are read only from `dir`; any other path is refused.
 #' * `load_data` returns the column names, types and counts of missing
 #'   values, not the values.
+#' * The epidemiology tools return estimates and counts per group, never a
+#'   person's record.
 #' * Tables are cut to `max_rows` rows and numbers are rounded.
 #' * Plots are saved in the folder `tidyvisor-output` inside `dir`.
-#' * No tool runs R code sent by the assistant, and mcptools' own tools for
+#' * No tool runs R code sent by the assistant: column names are checked
+#'   against the data and values against their type before the call is
+#'   made, and mcptools' own tools for
 #'   reaching your R sessions are switched off.
 #'
 #' @param dir The folder the assistant may read data files from. Defaults to
@@ -96,10 +124,14 @@ tv_mcp_server <- function(dir = getwd(), max_rows = 50) {
 # ---- Packages the tools need ----------------------------------------------------
 
 # Every package that one of the tools needs beyond tidyvisor's own imports:
-# the companions that do the analyses, vegan for ordinations and their advice,
+# the companions that do the analyses (see tv_mcp_analyses() for six of
+# them), vegan for ordinations and their advice,
 # ggplot2 for plots, ggrepel to keep plot labels apart, and readxl for Excel
 # files.
-tv_mcp_packages <- c("tidydiversity", "tidymapr", "vegan", "ggplot2", "ggrepel", "readxl")
+tv_mcp_packages <- c(
+  "tidydiversity", "tidymapr", "tidysoilr", "tidyepidemio", "tidymetr", "tidypopr",
+  "tidybiotek", "tidyinvadr", "vegan", "ggplot2", "ggrepel", "readxl"
+)
 
 # Packages an advisor needs besides its own package
 tv_mcp_advisor_needs <- list(tidydiversity = "vegan")
@@ -282,6 +314,9 @@ tv_mcp_table <- function(x, max_rows = tv_mcp$max_rows %||% 50) {
   num <- vapply(x, is.numeric, TRUE)
   x[num] <- lapply(x[num], function(v) signif(v, 4))
   shown <- utils::head(x, max_rows)
+  # wide enough that a row of a table stays on one line
+  op <- options(width = 250)
+  on.exit(options(op), add = TRUE)
   txt <- utils::capture.output(print(shown, row.names = FALSE))
   if (n > max_rows) txt <- c(txt, sprintf("(first %d of %d rows shown)", max_rows, n))
   txt
@@ -448,6 +483,9 @@ tv_mcp_advise_needs <- function(x, question = "auto", roles = character()) {
 
 tv_mcp_interpret <- function(result_id) {
   res <- tv_mcp_get(result_id, "results")
+  if (!tv_mcp_can_interpret(res$value)) {
+    cli::cli_abort("No advisor explains this kind of result ({.cls {class(res$value)[1]}}); describe its table to the user instead.")
+  }
   if (inherits(res$value, c("td_ordination", "td_prc", "td_varpart"))) {
     tv_mcp_need("vegan", "to interpret an ordination")
   }
@@ -663,10 +701,15 @@ tv_mcp_growth_shape <- function(x, date, cases, unit, window) {
 
 tv_mcp_plot_result <- function(result_id, site_labels = TRUE, surface = NULL, species = NULL) {
   tv_mcp_need("ggplot2", "to draw results")
-  res <- tv_mcp_get(result_id, "results")$value
+  stored <- tv_mcp_get(result_id, "results")
+  res <- stored$value
   is_ord <- inherits(res, "td_ordination")
   if (!is_ord && !is.null(surface)) {
     cli::cli_abort("{.arg surface} can be drawn on an ordination only.")
+  }
+  has_autoplot <- tv_mcp_has_autoplot(res)
+  if (!is_ord && is.null(stored$plot) && !has_autoplot) {
+    cli::cli_abort("There is no plot for this kind of result ({.cls {class(res)[1]}}); describe its table instead.")
   }
   notes <- NULL
   if (is_ord) {
@@ -693,9 +736,6 @@ tv_mcp_plot_result <- function(result_id, site_labels = TRUE, surface = NULL, sp
     name <- sprintf("%s-%d.png", result_id, k)
   }
   file <- file.path(out, name)
-  has_autoplot <- any(vapply(class(res), function(cl) {
-    !is.null(utils::getS3method("autoplot", cl, optional = TRUE, envir = asNamespace("ggplot2")))
-  }, TRUE))
   code <- NULL
   grDevices::png(file, width = 7, height = 5, units = "in", res = 100)
   ok <- FALSE
@@ -704,15 +744,26 @@ tv_mcp_plot_result <- function(result_id, site_labels = TRUE, surface = NULL, sp
     args <- list(site_labels = isTRUE(site_labels))
     if (!is.null(surface)) args$surface <- rlang::sym(surface)
     if (!is.null(species)) args$species <- as.integer(species)
-    code <- sprintf(
-      "ggplot2::autoplot(ord%s)",
-      paste0(", ", names(args), " = ", vapply(args, function(a) if (is.integer(a)) as.character(a) else paste(deparse(a), collapse = ""), ""), collapse = "")
+    code <- c(
+      "R code for this plot, after the ordination:", "```r",
+      sprintf(
+        "ggplot2::autoplot(ord%s)",
+        paste0(", ", names(args), " = ", vapply(args, function(a) if (is.integer(a)) as.character(a) else paste(deparse(a), collapse = ""), ""), collapse = "")
+      ),
+      "```"
     )
     rlang::inject(ggplot2::autoplot(res, !!!args))
-  } else if (has_autoplot) {
-    ggplot2::autoplot(res)
+  } else if (!is.null(stored$plot)) {
+    # the plot template of an analysis tool, filled in when the result was
+    # made from checked columns and values (see tv_mcp_run_analysis())
+    env <- new.env(parent = baseenv())
+    env$res <- res
+    env$data <- if (!is.null(stored$data_id)) tv_mcp_get(stored$data_id)$value
+    code <- c("R code for this plot, after the analysis:", "```r", stored$plot, "```")
+    eval(parse(text = stored$plot, keep.source = FALSE)[[1]], env)
   } else {
-    graphics::plot(res)
+    if (!is.null(stored$code)) code <- c("R code for this plot, after the analysis:", "```r", "ggplot2::autoplot(res)", "```")
+    ggplot2::autoplot(res)
   }
   if (inherits(p, "ggplot")) print(p)
   grDevices::dev.off()
@@ -721,7 +772,7 @@ tv_mcp_plot_result <- function(result_id, site_labels = TRUE, surface = NULL, sp
     tv_mcp_text(
       sprintf("Saved the plot of %s as tidyvisor-output/%s in the data folder.", result_id, name),
       notes,
-      if (!is.null(code)) c("R code for this plot, after the ordination:", "```r", code, "```")
+      code
     ),
     ellmer::content_image_file(file, resize = "none")
   )
@@ -739,7 +790,7 @@ tv_mcp_tools <- function() {
       annotations = ellmer::tool_annotations(read_only_hint = name != "plot_result", open_world_hint = FALSE)
     )
   }
-  list(
+  rlang::list2(
     tool(tv_mcp_list_advisors, "list_advisors",
       "List tidyvisor's statistical advisors: which R packages are installed and the questions each answers. Call this first to see what analyses are available."
     ),
@@ -818,14 +869,17 @@ tv_mcp_tools <- function() {
       )
     ),
     tool(tv_mcp_plot_result, "plot_result",
-      "Draw a stored result (an ordination, Hill numbers or a growth curve). Saves a PNG file in the data folder's tidyvisor-output folder and returns the picture. For an ordination, sites are labelled, and a numeric site variable such as elevation can be drawn as contours.",
+      "Draw a stored result: an ordination, Hill numbers, a growth curve, or the result of an analysis tool that says it can be drawn. Saves a PNG file in the data folder's tidyvisor-output folder and returns the picture. For an ordination, sites are labelled, and a numeric site variable such as elevation can be drawn as contours.",
       list(
         result_id = t("Id returned by an analysis tool."),
         site_labels = ellmer::type_boolean("Ordinations: label the sites. Default true.", required = FALSE),
         surface = t("Ordinations: a numeric site variable, such as \"elevation\", drawn as fitted contours over the diagram.", required = FALSE),
         species = ellmer::type_integer("Ordinations: how many species to draw and label, those best represented. Default 10.", required = FALSE)
       )
-    )
+    ),
+    # the analysis tools of the other companions, one for each entry of
+    # the table in mcp-analyses.R
+    !!!tv_mcp_analysis_tools()
   )
 }
 

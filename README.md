@@ -536,8 +536,13 @@ tv_save(tidyvisor(InsectSprays, response = "count", group = "spray"),
 `tv_mcp_server()` lets Claude Desktop or Claude Code use tidyvisor on your
 own computer: it lists the advisors, loads a CSV or Excel file from one
 folder, gives advice, runs power analysis, Hill numbers, ordination and
-epidemic growth, interprets the results and draws them. R does the
-statistics; the tools return summaries, never the rows of your data.
+epidemic growth, interprets the results and draws them. With the other
+companion packages installed it also runs their main analyses: soil
+texture, water retention and carbon stocks, risk ratios, diagnostic
+accuracy and survival, meta-analysis, population growth, viability and
+genetics, dose-response, qPCR and enzyme kinetics, and the spread and
+establishment of invasions. R does the statistics; the tools return
+summaries, never the rows of your data.
 
 Install the packages the tools need once:
 
@@ -549,7 +554,12 @@ install.packages(
 )
 ```
 
-Then add the server to Claude. In Claude Code:
+Then add the server to Claude. For Claude Desktop, the simplest way is
+`tv_mcp_bundle()` (new in the development version): it writes the file
+`tidyvisor.mcpb`, which installs tidyvisor as an extension when you
+double-click it, and asks for your data folder.
+
+In Claude Code:
 
 ```sh
 claude mcp add -s user tidyvisor -- Rscript -e "tidyvisor::tv_mcp_server(dir = '~/tidyvisor-data')"
