@@ -283,7 +283,8 @@ tv_interpret_mixed <- function(x, level = 0.95, ...) {
   if (length(e$sentences)) {
     s$Effects <- c(
       e$sentences,
-      if (ncol(cf) < 4) "lmer() gives no p-values; those shown use the normal approximation (Wald z), which is optimistic with few groups. For small samples, use lmerTest or a parametric bootstrap.",
+      if (is.na(tv_coef_cols(cf)$p)) "lmer() gives no p-values; those shown use the normal approximation (Wald z), which is optimistic with few groups. For small samples, fit the model with lmerTest::lmer() (Satterthwaite degrees of freedom) or use a parametric bootstrap.",
+      if (!is.na(tv_coef_cols(cf)$df)) "p-values and intervals use the t distribution with the degrees of freedom from lmerTest (Satterthwaite unless another method was chosen).",
       "Fixed effects are for a typical group (random effects at zero), with the other predictors held fixed."
     )
   }
@@ -370,7 +371,8 @@ tv_interpret_gam <- function(x, level = 0.95, ...) {
     s$Smooths <- c(sm_txt, "The edf measures wiggliness: 1 is a straight line, larger values more complex curves. Read the shape from plot(m), not from a coefficient.")
   }
   pt <- sm$p.table
-  crit <- stats::qnorm(1 - (1 - level) / 2)
+  # t intervals when the scale is estimated (as summary.gam() tests with t), z otherwise
+  crit <- if (isTRUE(colnames(pt)[3] == "t value")) stats::qt(1 - (1 - level) / 2, sm$residual.df) else stats::qnorm(1 - (1 - level) / 2)
   mf <- stats::model.frame(x)
   odds_of <- if (fam$family == "binomial") tv_odds_of(mf[[1]], yname) else yname
   e <- tv_effects(pt, crit, link, yname, odds_of, tv_xlevels(mf), level)

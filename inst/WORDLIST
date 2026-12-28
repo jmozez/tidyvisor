@@ -117,6 +117,7 @@ jsonlite
 knitr
 lme
 lme4
+lmerTest
 mcptools
 metrix
 mgcv
