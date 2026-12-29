@@ -1,5 +1,18 @@
-# tidyvisor (development version)
+# tidyvisor 0.4.1
 
+* `interpret()` gave wrong p-values for mixed models fitted with lmerTest:
+  it read the fourth column of the coefficient table as the p-value, but
+  lmerTest puts the degrees of freedom third, so the t value was reported
+  as p (for example "p = 6.771", and "p < 0.001" for any negative t). The
+  columns are now found by name for every model type. For lmerTest models
+  the p-values are those of lmerTest (Satterthwaite unless another method was
+  chosen), and the confidence intervals use the t distribution on the same
+  degrees of freedom, so that the two agree. Models from lme4 alone still
+  use Wald z p-values, with the note that says so.
+* The confidence intervals of the parametric terms of a GAM with an
+  estimated scale (gaussian, Gamma) now use the t distribution on the
+  residual degrees of freedom, as `summary.gam()` does for their p-values,
+  instead of the normal distribution.
 * `interpret()` and the MCP `interpret` tool now explain Hill numbers from
   `tidydiversity::div_hill()` and the MCP `diversity` tool, which until now
   they refused: richness, Shannon and inverse Simpson diversity of each

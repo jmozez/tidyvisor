@@ -511,20 +511,44 @@ print.tv_interpretation <- function(x, ...) {
   }
   invisible(x)
 }
-# Sentences for fixed effects. `cf` has columns estimate, std. error, statistic
-# and p-value (the layout of coef(summary()) for lm, glm, glmer, glmmTMB, gam).
+# Columns of a coefficient table, found by name. Most fitting functions give
+# estimate, std. error, statistic and p-value, but lmerTest adds a df column
+# before the statistic, and lme4 alone gives no p-value column, so position
+# alone cannot be trusted.
+tv_coef_cols <- function(cf) {
+  nm <- colnames(cf) %||% character(ncol(cf))
+  find <- function(pattern, default) {
+    hit <- grep(pattern, nm)
+    if (length(hit)) hit[1] else default
+  }
+  list(
+    estimate = find("^Estimate$", 1L),
+    se = find("^Std\\. ?Error$", 2L),
+    df = find("^df$", NA_integer_),
+    p = find("^Pr\\(", NA_integer_)
+  )
+}
+
+# Sentences for fixed effects. `cf` is a coefficient table such as
+# coef(summary()) for lm, glm, lmer (with or without lmerTest), glmer,
+# glmmTMB, gam or aods3; its columns are found by name (tv_coef_cols()).
+# Without a p-value column, p is from the normal approximation (Wald z).
+# With a df column (lmerTest's Satterthwaite or Kenward-Roger df), the
+# interval uses the t distribution on those df, so that it agrees with p.
 tv_effects <- function(cf, crit, link, yname, odds_of, xlevels, level) {
   cf <- cf[rownames(cf) != "(Intercept)", , drop = FALSE]
+  col <- tv_coef_cols(cf)
   lvl <- round(100 * level)
   factor_terms <- names(xlevels)
   eff <- character()
   tab <- list()
   for (term in rownames(cf)) {
-    b <- cf[term, 1]
-    se <- cf[term, 2]
-    p <- if (ncol(cf) >= 4) cf[term, 4] else 2 * stats::pnorm(-abs(b / se))
-    lo <- b - crit * se
-    hi <- b + crit * se
+    b <- cf[term, col$estimate]
+    se <- cf[term, col$se]
+    p <- if (!is.na(col$p)) cf[term, col$p] else 2 * stats::pnorm(-abs(b / se))
+    q <- if (!is.na(col$df) && is.finite(cf[term, col$df])) stats::qt(1 - (1 - level) / 2, cf[term, col$df]) else crit
+    lo <- b - q * se
+    hi <- b + q * se
     fac <- factor_terms[startsWith(term, factor_terms)]
     what <- if (length(fac)) {
       sprintf("%s = %s (compared with %s = %s)", fac[1], substring(term, nchar(fac[1]) + 1), fac[1], xlevels[[fac[1]]][1])
